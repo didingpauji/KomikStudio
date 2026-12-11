@@ -220,17 +220,7 @@
           <p class="text-[10px] text-slate-400 hidden sm:block mt-0.5">Studio Komik Presisi A4</p>
         </div>
       </div>
-    </div>
-
-    <!-- Tengah: Judul Halaman, Editor Header/Footer & Kontrol Zoom -->
-    <div class="flex items-center gap-2">
-      <div class="hidden md:flex items-center gap-1.5 bg-slate-100 px-2.5 py-1 rounded-xl border border-slate-200">
-        <i data-lucide="edit-3" class="w-3.5 h-3.5 text-slate-400"></i>
-        <input
-          id="comicTitleInput"
-          type="text"
-          value="PETUALANGAN BARU #1"
-    <!-- Tengah: Judul Halaman & Editor Header/Footer -->
+    <!-- Tengah: Judul Halaman, Editor Header/Footer & Pengaturan API Key -->
     <div class="flex items-center gap-2">
       <div class="hidden md:flex items-center gap-1.5 bg-slate-100 px-2.5 py-1 rounded-xl border border-slate-200">
         <i data-lucide="edit-3" class="w-3.5 h-3.5 text-slate-400"></i>
@@ -251,6 +241,16 @@
           <span class="hidden xl:inline">Header & Footer</span>
         </button>
       </div>
+
+      <button
+        id="openApiKeyModalBtn"
+        type="button"
+        class="px-2.5 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-semibold transition flex items-center gap-1.5"
+        title="Masukkan Gemini API Key jika dijalankan di GitHub Pages / Google Sites"
+      >
+        <i data-lucide="key-round" class="w-3.5 h-3.5 text-amber-600"></i>
+        <span class="hidden sm:inline" id="apiKeyStatusLabel">API Key</span>
+      </button>
     </div>
 
     <!-- Kanan: Undo, Redo, Reset, Export Multi-Format & Toggle Sidebar Kanan -->
@@ -1170,11 +1170,52 @@
     </div>
   </div>
 
+  <!-- MODAL PENGATURAN GEMINI API KEY (UNTUK GITHUB PAGES / GOOGLE SITES) -->
+  <div id="apiKeyModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+        <div class="flex items-center gap-2 text-amber-700">
+          <i data-lucide="key-round" class="w-4 h-4"></i>
+          <h4 class="font-bold text-slate-900 text-sm">Pengaturan Gemini API Key</h4>
+        </div>
+        <button id="closeApiKeyModalBtn" type="button" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <p class="text-xs text-slate-600 leading-relaxed">
+        Di dalam pratinjau Gemini, API Key terisi otomatis. Jika aplikasi ini di-hosting di <strong>GitHub Pages</strong> atau <strong>Google Sites</strong>, masukkan Gemini API Key dari <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-indigo-600 underline font-semibold">Google AI Studio</a> agar fitur gambar dan dialog AI tetap berfungsi.
+      </p>
+
+      <div class="space-y-1.5">
+        <label class="block text-[11px] font-semibold text-slate-700">Gemini API Key</label>
+        <input
+          id="customApiKeyInput"
+          type="password"
+          placeholder="Tempel AIzaSy... di sini"
+          class="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-indigo-500 font-mono"
+        />
+        <p class="text-[10px] text-slate-400">Kunci disimpan secara lokal di browser perangkat Anda (localStorage).</p>
+      </div>
+
+      <div class="flex items-center justify-between pt-1">
+        <button id="clearApiKeyBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 transition">
+          Hapus Key
+        </button>
+        <div class="flex gap-2">
+          <button id="cancelApiKeyBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Batal</button>
+          <button id="saveApiKeyBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700">Simpan Key</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script>
     // =========================================================================
     // KONFIGURASI MODEL GEMINI API & DATA TATA LETAK KOMIK
     // =========================================================================
-    const apiKey = ""; // Otomatis diisi oleh lingkungan runtime
+    const apiKey = ""; // Otomatis diisi oleh lingkungan runtime Gemini Canvas
+    const API_KEY_STORAGE = "komikstudio_gemini_api_key";
     const TEXT_MODEL = "gemini-3-flash-preview";
     const IMAGE_MODEL = "gemini-3.1-flash-image";
 
@@ -1182,106 +1223,106 @@
       {
         id: "1-full",
         name: "1 Penuh",
-        rects: [{ x: 0, y: 0, w: 1, h: 1 }]
+        rects: [{ x: 0.01, y: 0.01, w: 0.98, h: 0.98 }]
       },
       {
         id: "2-rows",
         name: "2 Baris",
         rects: [
-          { x: 0, y: 0, w: 1, h: 0.49 },
-          { x: 0, y: 0.51, w: 1, h: 0.49 }
+          { x: 0.01, y: 0.01, w: 0.98, h: 0.48 },
+          { x: 0.01, y: 0.51, w: 0.98, h: 0.48 }
         ]
       },
       {
         id: "2-cols",
         name: "2 Kolom",
         rects: [
-          { x: 0, y: 0, w: 0.49, h: 1 },
-          { x: 0.51, y: 0, w: 0.49, h: 1 }
+          { x: 0.01, y: 0.01, w: 0.48, h: 0.98 },
+          { x: 0.51, y: 0.01, w: 0.48, h: 0.98 }
         ]
       },
       {
-        id: "3-comic",
+        id: "3-classic",
         name: "3 Klasik",
         rects: [
-          { x: 0, y: 0, w: 1, h: 0.49 },
-          { x: 0, y: 0.51, w: 0.49, h: 0.49 },
-          { x: 0.51, y: 0.51, w: 0.49, h: 0.49 }
+          { x: 0.01, y: 0.01, w: 0.98, h: 0.48 },
+          { x: 0.01, y: 0.51, w: 0.48, h: 0.48 },
+          { x: 0.51, y: 0.51, w: 0.48, h: 0.48 }
         ]
       },
       {
         id: "4-grid",
         name: "4 Grid",
         rects: [
-          { x: 0, y: 0, w: 0.49, h: 0.49 },
-          { x: 0.51, y: 0, w: 0.49, h: 0.49 },
-          { x: 0, y: 0.51, w: 0.49, h: 0.49 },
-          { x: 0.51, y: 0.51, w: 0.49, h: 0.49 }
+          { x: 0.01, y: 0.01, w: 0.48, h: 0.48 },
+          { x: 0.51, y: 0.01, w: 0.48, h: 0.48 },
+          { x: 0.01, y: 0.51, w: 0.48, h: 0.48 },
+          { x: 0.51, y: 0.51, w: 0.48, h: 0.48 }
         ]
       },
       {
-        id: "6-grid",
+        id: "6-panel",
         name: "6 Panel",
         rects: [
-          { x: 0, y: 0, w: 0.49, h: 0.32 },
-          { x: 0.51, y: 0, w: 0.49, h: 0.32 },
-          { x: 0, y: 0.34, w: 0.49, h: 0.32 },
-          { x: 0.51, y: 0.34, w: 0.49, h: 0.32 },
-          { x: 0, y: 0.68, w: 0.49, h: 0.32 },
-          { x: 0.51, y: 0.68, w: 0.49, h: 0.32 }
+          { x: 0.01, y: 0.01, w: 0.48, h: 0.315 },
+          { x: 0.51, y: 0.01, w: 0.48, h: 0.315 },
+          { x: 0.01, y: 0.342, w: 0.48, h: 0.315 },
+          { x: 0.51, y: 0.342, w: 0.48, h: 0.315 },
+          { x: 0.01, y: 0.675, w: 0.48, h: 0.315 },
+          { x: 0.51, y: 0.675, w: 0.48, h: 0.315 }
         ]
       },
       {
-        id: "slant-3",
+        id: "3-slant",
         name: "Miring 3",
         rects: [
-          { x: 0, y: 0, w: 1, h: 0.42, corners: [[0, 0], [1, 0], [1, 0.78], [0, 1]] },
-          { x: 0, y: 0.35, w: 0.52, h: 0.65, corners: [[0, 0.14], [1, 0], [0.88, 1], [0, 1]] },
-          { x: 0.48, y: 0.35, w: 0.52, h: 0.65, corners: [[0.12, 0.14], [1, 0], [1, 1], [0, 1]] }
+          { x: 0.01, y: 0.01, w: 0.98, h: 0.34, corners: [[0, 0], [1, 0], [1, 0.84], [0, 1]] },
+          { x: 0.01, y: 0.31, w: 0.98, h: 0.38, corners: [[0, 0.14], [1, 0], [1, 1], [0, 0.86]] },
+          { x: 0.01, y: 0.65, w: 0.98, h: 0.34, corners: [[0, 0], [1, 0.16], [1, 1], [0, 1]] }
         ]
       },
       {
-        id: "action-4",
+        id: "4-dynamic",
         name: "Aksi Dinamis",
         rects: [
-          { x: 0, y: 0, w: 0.62, h: 0.48, corners: [[0, 0], [1, 0], [0.85, 1], [0, 1]] },
-          { x: 0.54, y: 0, w: 0.46, h: 0.48, corners: [[0.20, 0], [1, 0], [1, 1], [0, 1]] },
-          { x: 0, y: 0.50, w: 0.46, h: 0.50, corners: [[0, 0], [1, 0], [0.80, 1], [0, 1]] },
-          { x: 0.38, y: 0.50, w: 0.62, h: 0.50, corners: [[0.15, 0], [1, 0], [1, 1], [0, 1]] }
+          { x: 0.01, y: 0.01, w: 0.54, h: 0.48, corners: [[0, 0], [1, 0], [0.85, 1], [0, 1]] },
+          { x: 0.49, y: 0.01, w: 0.50, h: 0.48, corners: [[0.16, 0], [1, 0], [1, 1], [0, 1]] },
+          { x: 0.01, y: 0.51, w: 0.46, h: 0.48, corners: [[0, 0], [1, 0], [0.86, 1], [0, 1]] },
+          { x: 0.43, y: 0.51, w: 0.56, h: 0.48, corners: [[0.14, 0], [1, 0], [1, 1], [0, 1]] }
         ]
       },
       {
-        id: "manga-5",
+        id: "5-manga",
         name: "Manga 5",
         rects: [
-          { x: 0, y: 0, w: 0.65, h: 0.36, corners: [[0, 0], [1, 0], [0.92, 1], [0, 1]] },
-          { x: 0.62, y: 0, w: 0.38, h: 0.36, corners: [[0.14, 0], [1, 0], [1, 1], [0, 1]] },
-          { x: 0, y: 0.38, w: 1, h: 0.30, corners: [[0, 0], [1, 0.08], [1, 0.92], [0, 1]] },
-          { x: 0, y: 0.70, w: 0.49, h: 0.30 },
-          { x: 0.51, y: 0.70, w: 0.49, h: 0.30 }
+          { x: 0.01, y: 0.01, w: 0.98, h: 0.30 },
+          { x: 0.01, y: 0.33, w: 0.42, h: 0.34, corners: [[0, 0], [1, 0], [0.88, 1], [0, 1]] },
+          { x: 0.40, y: 0.33, w: 0.59, h: 0.34, corners: [[0.09, 0], [1, 0], [1, 1], [0, 1]] },
+          { x: 0.01, y: 0.69, w: 0.60, h: 0.30 },
+          { x: 0.63, y: 0.69, w: 0.36, h: 0.30 }
         ]
       }
     ];
 
     const STYLE_PROMPTS = {
-      cartoon: "Cartoon comic book illustration style, expressive simplified character proportions, clean bold ink outlines, vibrant flat colors, playful humorous comic strip aesthetic, no text or speech bubbles in image",
-      "semi-realism": "Semi-realistic comic illustration style, balanced expressive character design with realistic anatomy, detailed shading, rich atmospheric colors, no text or speech bubbles in image",
-      realistic: "Realistic painted graphic novel illustration style, lifelike human anatomy, intricate textures, dramatic cinematic lighting and shadows, detailed brushwork, no text or speech bubbles in image",
-      noir: "Noir graphic novel style, high-contrast black and white chiaroscuro lighting, dramatic deep shadows, bold silhouettes, moody atmosphere, no text or speech bubbles in image",
-      manga: "Japanese manga comic illustration style, crisp black and white ink lineart, detailed manga screentone shading, expressive anime eyes, dynamic speed lines, no text or speech bubbles in image",
-      western: "Western comic book illustration style, dynamic superhero/adventure composition, bold ink outlines, dramatic crosshatching, vibrant full-color comic coloring, no text or speech bubbles in image",
-      indonesian: "Indonesian comic illustration style, expressive local character features, vibrant comic art linework and cel-shading, culturally authentic Indonesian setting details, no text or speech bubbles in image",
-      "comic-strip": "Newspaper and social media comic strip illustration style, clean humorous lineart, bright friendly colors, clear readable character expressions, no text or speech bubbles in image",
-      webtoon: "Modern Korean Webtoon digital comic style, clean smooth lineart, soft luminous digital cel-shading, vibrant contemporary aesthetic, no text or speech bubbles in image",
-      "graphic-novel": "Published graphic novel artwork style, fine ink linework, sophisticated color palette, painterly depth and storytelling framing, no text or speech bubbles in image"
+      cartoon: "Vibrant expressive 2D cartoon comic illustration, clean bold outlines, bright flat colors, charming simplified proportions, no speech bubbles, no text",
+      "semi-realism": "Semi-realistic modern comic book art, expressive facial anatomy, detailed shading, dynamic lighting, clean ink lines, no speech bubbles, no text",
+      realistic: "Highly detailed painted realistic comic illustration, cinematic lighting, rich textures, lifelike proportions and shadows, no speech bubbles, no text",
+      noir: "Dramatic black and white film noir comic art, high contrast chiaroscuro shadows, bold ink silhouettes, moody atmosphere, no speech bubbles, no text",
+      manga: "Authentic Japanese manga panel illustration, crisp black ink linework, halftone screentone shading, expressive anime eyes, dynamic framing, black and white, no speech bubbles, no text",
+      western: "Classic Western American and European comic book art, bold dynamic inking, rich vibrant comic coloring, dramatic action composition, no speech bubbles, no text",
+      indonesian: "Indonesian modern comic art style, expressive local storytelling vibe, clean ink lines and warm colors, no speech bubbles, no text",
+      "comic-strip": "Clean humorous comic strip illustration, clear readable character expressions, light clean background, charming ink and color, no speech bubbles, no text",
+      webtoon: "Modern full-color Korean webtoon digital art style, soft cel shading, glowing atmospheric lighting, crisp lineart, no speech bubbles, no text",
+      "graphic-novel": "Sophisticated graphic novel illustration, painterly textures, nuanced color palette, cinematic storytelling composition, no speech bubbles, no text"
     };
 
     function createEmptyPanel(index) {
       return {
         index,
-        imageUrl: null,
         prompt: "",
         style: "manga",
+        imageUrl: null,
         zoom: 100,
         refImageData: null,
         promptDetails: {
@@ -1297,7 +1338,7 @@
     }
 
     const appState = {
-      layoutId: "3-comic",
+      layoutId: "3-classic",
       selectedPanelIndex: 0,
       selectedOverlayId: null,
       cornerEditMode: false,
@@ -1306,290 +1347,34 @@
       currentScale: 1,
       leftSidebarCollapsed: false,
       rightSidebarCollapsed: false,
+      panels: Array.from({ length: 6 }, (_, idx) => createEmptyPanel(idx)),
+      overlays: [],
       youtubeClip: {
-        platform: null,
-        mode: null, // "native" | "youtube" | "poster"
-        videoId: null,
-        videoStreamUrl: null,
+        platform: "",
+        mode: "",
+        videoId: "",
+        videoStreamUrl: "",
         duration: 0,
-        playbackRate: 1,
         ytEstimatedTime: 0,
-        title: "",
+        playbackRate: 1,
         frames: [],
         selectedFrameUrl: null
-      },
-      panels: Array.from({ length: 6 }, (_, idx) => createEmptyPanel(idx)),
-      overlays: []
+      }
     };
-
-    function buildYoutubeScenePool(id) {
-      return [
-        { label: "Cover Utama", timeTag: "HD", url: `https://i.ytimg.com/vi/${id}/maxresdefault.jpg` },
-        { label: "Cover Standar", timeTag: "HQ", url: `https://i.ytimg.com/vi/${id}/hqdefault.jpg` },
-        { label: "Awal Adegan", timeTag: "01", url: `https://i.ytimg.com/vi/${id}/1.jpg` },
-        { label: "Tengah Adegan", timeTag: "02", url: `https://i.ytimg.com/vi/${id}/2.jpg` },
-        { label: "Akhir Adegan", timeTag: "03", url: `https://i.ytimg.com/vi/${id}/3.jpg` },
-        { label: "Sorotan HD 1", timeTag: "HD1", url: `https://i.ytimg.com/vi/${id}/hq1.jpg` },
-        { label: "Sorotan HD 2", timeTag: "HD2", url: `https://i.ytimg.com/vi/${id}/hq2.jpg` },
-        { label: "Sorotan HD 3", timeTag: "HD3", url: `https://i.ytimg.com/vi/${id}/hq3.jpg` }
-      ];
-    }
-
-    async function extractAutoScenesFromVideoUrl(streamUrl, count = 8, randomOffset = false) {
-      return await new Promise((resolve) => {
-        const tempVid = document.createElement("video");
-        tempVid.crossOrigin = "anonymous";
-        tempVid.muted = true;
-        tempVid.playsInline = true;
-        tempVid.preload = "auto";
-        tempVid.src = streamUrl;
-
-        const frames = [];
-        const timeoutId = setTimeout(() => resolve(frames), 9000);
-
-        tempVid.onloadedmetadata = async () => {
-          const dur = Number.isFinite(tempVid.duration) && tempVid.duration > 0 ? tempVid.duration : 0;
-          if (!dur) {
-            clearTimeout(timeoutId);
-            resolve(frames);
-            return;
-          }
-
-          const canvas = document.createElement("canvas");
-          canvas.width = Math.min(480, tempVid.videoWidth || 480);
-          canvas.height = Math.round(canvas.width * ((tempVid.videoHeight || 270) / (tempVid.videoWidth || 480)));
-          const ctx = canvas.getContext("2d");
-
-          for (let i = 0; i < count; i++) {
-            const sliceSize = dur / count;
-            const jitter = randomOffset ? (Math.random() * 0.8 + 0.1) : 0.5;
-            const targetTime = Math.min(dur - 0.1, Math.max(0.1, sliceSize * (i + jitter)));
-            try {
-              await new Promise((resSeek) => {
-                const onSeeked = () => {
-                  tempVid.removeEventListener("seeked", onSeeked);
-                  resSeek();
-                };
-                tempVid.addEventListener("seeked", onSeeked);
-                tempVid.currentTime = targetTime;
-              });
-              ctx.drawImage(tempVid, 0, 0, canvas.width, canvas.height);
-              frames.push({
-                label: `Adegan ${i + 1}`,
-                timeTag: formatSecondsLabel(targetTime),
-                url: canvas.toDataURL("image/jpeg", 0.85)
-              });
-            } catch (_) {
-              break;
-            }
-          }
-
-          clearTimeout(timeoutId);
-          resolve(frames);
-        };
-
-        tempVid.onerror = () => {
-          clearTimeout(timeoutId);
-          resolve(frames);
-        };
-      });
-    }
-    function sendYoutubePlayerCommand(funcName, args = []) {
-      const iframe = document.getElementById("sceneYoutubeIframe");
-      if (!iframe || !iframe.contentWindow) return;
-      iframe.contentWindow.postMessage(
-        JSON.stringify({ event: "command", func: funcName, args }),
-        "*"
-      );
-    }
-
-    function setupInteractiveVideoPlayer({ platform, mode, streamUrl = null, youtubeId = null, title = "", initialFrames = [] }) {
-      const playerBox = document.getElementById("videoPlayerBox");
-      const nativeVideo = document.getElementById("sceneVideoPlayer");
-      const ytIframe = document.getElementById("sceneYoutubeIframe");
-      const timelineWrap = document.getElementById("nativeTimelineWrapper");
-      const badgeEl = document.getElementById("videoPlatformBadge");
-      const speedLabel = document.getElementById("videoSpeedLabel");
-
-      if (!playerBox || !nativeVideo || !ytIframe) return;
-
-      // Reset pemutar sebelumnya
-      nativeVideo.pause();
-      nativeVideo.playbackRate = 1;
-      nativeVideo.removeAttribute("src");
-      nativeVideo.load();
-      ytIframe.src = "";
-
-      appState.youtubeClip.platform = platform;
-      appState.youtubeClip.mode = mode;
-      appState.youtubeClip.videoStreamUrl = streamUrl;
-      appState.youtubeClip.videoId = youtubeId;
-      appState.youtubeClip.playbackRate = 1;
-      appState.youtubeClip.ytEstimatedTime = 0;
-      appState.youtubeClip.title = title;
-      appState.youtubeClip.frames = [...initialFrames];
-      appState.youtubeClip.selectedFrameUrl = initialFrames[0]?.url || null;
-
-      if (badgeEl) badgeEl.textContent = platform;
-      if (speedLabel) speedLabel.textContent = "1x";
-
-      if (mode === "native" && streamUrl) {
-        playerBox.classList.remove("hidden");
-        nativeVideo.classList.remove("hidden");
-        ytIframe.classList.add("hidden");
-        timelineWrap?.classList.remove("hidden");
-        nativeVideo.src = streamUrl;
-      } else if (mode === "youtube" && youtubeId) {
-        playerBox.classList.remove("hidden");
-        ytIframe.classList.remove("hidden");
-        nativeVideo.classList.add("hidden");
-        timelineWrap?.classList.add("hidden");
-        ytIframe.src = `https://www.youtube.com/embed/${youtubeId}?enablejsapi=1&rel=0&modestbranding=1`;
-      } else {
-        // Mode poster fallback jika platform sosial membatasi stream langsung
-        playerBox.classList.add("hidden");
-      }
-
-      renderVideoClipFrames();
-    }
-
-    function formatSecondsLabel(sec) {
-      const s = Math.max(0, Math.floor(sec || 0));
-      const m = Math.floor(s / 60);
-      const rem = s % 60;
-      return `${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
-    }
-
-    function detectVideoSource(rawUrl) {
-      const inputStr = (rawUrl || "").trim();
-      if (!inputStr) return null;
-
-      const ytMatch = inputStr.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|v\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
-      if (ytMatch && ytMatch[1]) {
-        return { platform: "YouTube", id: ytMatch[1], url: inputStr };
-      }
-
-      if (!/^https?:\/\//i.test(inputStr)) return null;
-
-      if (/\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(inputStr)) {
-        return { platform: "Video Direct", id: "direct", url: inputStr };
-      }
-      if (/instagram\.com/i.test(inputStr)) {
-        return { platform: "Instagram", id: "ig", url: inputStr };
-      }
-      if (/tiktok\.com/i.test(inputStr)) {
-        return { platform: "TikTok", id: "tiktok", url: inputStr };
-      }
-      if (/vimeo\.com/i.test(inputStr)) {
-        return { platform: "Vimeo", id: "vimeo", url: inputStr };
-      }
-      if (/facebook\.com|fb\.watch/i.test(inputStr)) {
-        return { platform: "Facebook", id: "fb", url: inputStr };
-      }
-      if (/twitter\.com|x\.com/i.test(inputStr)) {
-        return { platform: "X / Twitter", id: "x", url: inputStr };
-      }
-
-      return { platform: "Link Video", id: "web", url: inputStr };
-    }
-
-    function captureCurrentFrameFromNativePlayer() {
-      const video = document.getElementById("sceneVideoPlayer");
-      if (!video || !video.videoWidth || !video.videoHeight) return null;
-
-      const canvas = document.createElement("canvas");
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-
-      const timeTag = formatSecondsLabel(video.currentTime);
-      const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
-      return {
-        label: `Adegan @ ${timeTag}`,
-        timeTag,
-        url: dataUrl
-      };
-    }
-
-    async function fetchImageAsDataUrl(url) {
-      if (url.startsWith("data:")) return url;
-      const response = await fetch(url);
-      if (!response.ok) throw new Error("Gagal mengunduh frame video.");
-      const blob = await response.blob();
-      return await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve(reader.result);
-        reader.onerror = reject;
-        reader.readAsDataURL(blob);
-      });
-    }
-
-    function renderVideoClipFrames() {
-      const resultBox = document.getElementById("youtubeClipResultBox");
-      const infoText = document.getElementById("videoClipInfoText");
-      const framesGrid = document.getElementById("youtubeFramesGrid");
-      if (!resultBox || !framesGrid) return;
-
-      const { frames, selectedFrameUrl, title, platform } = appState.youtubeClip;
-      if (!frames || !frames.length) {
-        resultBox.classList.add("hidden");
-        framesGrid.innerHTML = "";
-        return;
-      }
-
-      resultBox.classList.remove("hidden");
-      if (infoText) infoText.textContent = title || `${platform || "Video"} • ${frames.length} Adegan`;
-
-      framesGrid.innerHTML = frames.map((frame, idx) => {
-        const isSelected = frame.url === selectedFrameUrl;
-        return `
-          <button
-            type="button"
-            data-frame-url="${frame.url}"
-            class="yt-frame-choice group relative rounded-lg overflow-hidden border-2 transition text-left bg-slate-100 ${
-              isSelected ? "border-rose-600 ring-2 ring-rose-200" : "border-slate-200 hover:border-rose-300"
-            }"
-          >
-            <div class="aspect-video w-full overflow-hidden bg-slate-900 relative">
-              <img src="${frame.url}" alt="${frame.label}" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/320x180/1e293b/ffffff?text=Adegan+${idx + 1}'" />
-              ${frame.timeTag ? `<span class="absolute bottom-1 right-1 px-1 py-0.2 rounded bg-black/75 text-white text-[8.5px] font-mono">${frame.timeTag}</span>` : ""}
-            </div>
-            <div class="px-1.5 py-0.5 bg-white/95 text-[9px] font-bold text-slate-700 flex items-center justify-between">
-              <span class="truncate">${frame.label}</span>
-              ${isSelected ? '<span class="text-rose-600 shrink-0">✓</span>' : ""}
-            </div>
-          </button>
-        `;
-      }).join("");
-
-      framesGrid.querySelectorAll(".yt-frame-choice").forEach(btn => {
-        btn.addEventListener("click", () => {
-          appState.youtubeClip.selectedFrameUrl = btn.dataset.frameUrl;
-          renderVideoClipFrames();
-        });
-      });
-
-      try {
-        if (window.lucide) lucide.createIcons();
-      } catch (_) {}
-    }
 
     function getPanelCorners(layoutId, panelIdx) {
       const custom = appState.customCorners?.[layoutId]?.[panelIdx];
-      if (custom && custom.length === 4) {
+      if (custom && Array.isArray(custom) && custom.length === 4) {
         return custom.map(pt => [pt[0], pt[1]]);
       }
-      const layout = LAYOUTS.find(l => l.id === layoutId) || LAYOUTS[3];
-      const rect = layout.rects[panelIdx];
-      if (rect && rect.corners) {
-        return rect.corners.map(pt => [pt[0], pt[1]]);
-      }
-      return [[0, 0], [1, 0], [1, 1], [0, 1]];
+      const layoutObj = LAYOUTS.find(l => l.id === layoutId) || LAYOUTS[3];
+      const rect = layoutObj.rects[panelIdx] || layoutObj.rects[0];
+      const base = rect.corners || [[0, 0], [1, 0], [1, 1], [0, 1]];
+      return base.map(pt => [pt[0], pt[1]]);
     }
 
     // =========================================================================
-    // SISTEM RIWAYAT UNDO & REDO
+    // RIWAYAT UNDO / REDO
     // =========================================================================
     const historyStack = [];
     let historyIndex = -1;
@@ -1597,16 +1382,19 @@
 
     function createSnapshot() {
       return JSON.stringify({
-        title: document.getElementById("comicTitleInput")?.value || "PETUALANGAN BARU #1",
-        headerBadge: document.getElementById("modalHeaderBadgeInput")?.value || "EDISI KOMIK",
-        showHeader: document.getElementById("showHeaderToggle")?.checked ?? true,
-        footerLeft: document.getElementById("modalFooterLeftInput")?.value || "KARYA KOMIKSTUDIO AI",
-        footerRight: document.getElementById("modalFooterRightInput")?.value || "HALAMAN 01",
-        showFooter: document.getElementById("showFooterToggle")?.checked ?? true,
         layoutId: appState.layoutId,
+        selectedPanelIndex: appState.selectedPanelIndex,
         customCorners: appState.customCorners,
         panels: appState.panels,
-        overlays: appState.overlays
+        overlays: appState.overlays,
+        headerFooter: {
+          title: document.getElementById("comicPageTitleDisplay")?.textContent || "PETUALANGAN BARU #1",
+          badge: document.getElementById("comicHeaderBadgeDisplay")?.textContent || "EDISI KOMIK",
+          showHeader: !document.getElementById("comicPageHeader")?.classList.contains("hidden"),
+          footerLeft: document.getElementById("comicFooterLeftDisplay")?.textContent || "KARYA KOMIKSTUDIO AI",
+          footerRight: document.getElementById("comicFooterRightDisplay")?.textContent || "HALAMAN 01",
+          showFooter: !document.getElementById("comicPageFooter")?.classList.contains("hidden")
+        }
       });
     }
 
@@ -1622,8 +1410,11 @@
       if (historyIndex >= 0 && historyStack[historyIndex] === snap) return;
       historyStack.splice(historyIndex + 1);
       historyStack.push(snap);
-      if (historyStack.length > 30) historyStack.shift();
-      historyIndex = historyStack.length - 1;
+      if (historyStack.length > 30) {
+        historyStack.shift();
+      } else {
+        historyIndex++;
+      }
       updateUndoRedoButtons();
     }
 
@@ -1632,45 +1423,47 @@
       historyDebounceTimer = setTimeout(() => recordHistory(), 400);
     }
 
-    function applySnapshot(snapStr) {
+    function applySnapshot(rawJson) {
       try {
-        const data = JSON.parse(snapStr);
-        const titleInput = document.getElementById("comicTitleInput");
-        const modalTitleInput = document.getElementById("modalHeaderTitleInput");
-        const titleDisplay = document.getElementById("comicPageTitleDisplay");
-        const modalBadgeInput = document.getElementById("modalHeaderBadgeInput");
-        const badgeDisplay = document.getElementById("comicHeaderBadgeDisplay");
-        const headerToggle = document.getElementById("showHeaderToggle");
-        const pageHeader = document.getElementById("comicPageHeader");
-
-        const modalFooterLeft = document.getElementById("modalFooterLeftInput");
-        const footerLeftDisplay = document.getElementById("comicFooterLeftDisplay");
-        const modalFooterRight = document.getElementById("modalFooterRightInput");
-        const footerRightDisplay = document.getElementById("comicFooterRightDisplay");
-        const footerToggle = document.getElementById("showFooterToggle");
-        const pageFooter = document.getElementById("comicPageFooter");
-
-        if (titleInput) titleInput.value = data.title;
-        if (modalTitleInput) modalTitleInput.value = data.title;
-        if (titleDisplay) titleDisplay.textContent = data.title || "TANPA JUDUL";
-        if (modalBadgeInput && data.headerBadge !== undefined) modalBadgeInput.value = data.headerBadge;
-        if (badgeDisplay && data.headerBadge !== undefined) badgeDisplay.textContent = data.headerBadge || "EDISI KOMIK";
-        if (headerToggle) headerToggle.checked = data.showHeader;
-        if (pageHeader) pageHeader.classList.toggle("hidden", !data.showHeader);
-
-        if (modalFooterLeft && data.footerLeft !== undefined) modalFooterLeft.value = data.footerLeft;
-        if (footerLeftDisplay && data.footerLeft !== undefined) footerLeftDisplay.textContent = data.footerLeft;
-        if (modalFooterRight && data.footerRight !== undefined) modalFooterRight.value = data.footerRight;
-        if (footerRightDisplay && data.footerRight !== undefined) footerRightDisplay.textContent = data.footerRight;
-        if (footerToggle && data.showFooter !== undefined) footerToggle.checked = data.showFooter;
-        if (pageFooter && data.showFooter !== undefined) pageFooter.classList.toggle("hidden", !data.showFooter);
-
-        appState.layoutId = data.layoutId;
+        const data = JSON.parse(rawJson);
+        appState.layoutId = data.layoutId || "3-classic";
+        appState.selectedPanelIndex = data.selectedPanelIndex ?? 0;
         appState.customCorners = data.customCorners || {};
-        appState.panels = data.panels;
-        appState.overlays = data.overlays;
-        if (!appState.overlays.some(o => o.id === appState.selectedOverlayId)) {
-          appState.selectedOverlayId = null;
+        appState.panels = data.panels || Array.from({ length: 6 }, (_, i) => createEmptyPanel(i));
+        appState.overlays = data.overlays || [];
+        appState.selectedOverlayId = null;
+
+        if (data.headerFooter) {
+          const hf = data.headerFooter;
+          const titleDisplay = document.getElementById("comicPageTitleDisplay");
+          const topInput = document.getElementById("comicTitleInput");
+          const modalTitle = document.getElementById("modalHeaderTitleInput");
+          if (titleDisplay) titleDisplay.textContent = hf.title;
+          if (topInput) topInput.value = hf.title;
+          if (modalTitle) modalTitle.value = hf.title;
+
+          const badgeDisplay = document.getElementById("comicHeaderBadgeDisplay");
+          const modalBadge = document.getElementById("modalHeaderBadgeInput");
+          if (badgeDisplay) badgeDisplay.textContent = hf.badge;
+          if (modalBadge) modalBadge.value = hf.badge;
+
+          const showHeaderToggle = document.getElementById("showHeaderToggle");
+          if (showHeaderToggle) showHeaderToggle.checked = hf.showHeader;
+          document.getElementById("comicPageHeader")?.classList.toggle("hidden", !hf.showHeader);
+
+          const fLeftDisplay = document.getElementById("comicFooterLeftDisplay");
+          const modalFLeft = document.getElementById("modalFooterLeftInput");
+          if (fLeftDisplay) fLeftDisplay.textContent = hf.footerLeft;
+          if (modalFLeft) modalFLeft.value = hf.footerLeft;
+
+          const fRightDisplay = document.getElementById("comicFooterRightDisplay");
+          const modalFRight = document.getElementById("modalFooterRightInput");
+          if (fRightDisplay) fRightDisplay.textContent = hf.footerRight;
+          if (modalFRight) modalFRight.value = hf.footerRight;
+
+          const showFooterToggle = document.getElementById("showFooterToggle");
+          if (showFooterToggle) showFooterToggle.checked = hf.showFooter;
+          document.getElementById("comicPageFooter")?.classList.toggle("hidden", !hf.showFooter);
         }
 
         renderLayoutButtons();
@@ -1679,6 +1472,302 @@
         updateUndoRedoButtons();
       } catch (e) {
         console.error("Gagal memulihkan riwayat:", e);
+      }
+    }
+
+    // =========================================================================
+    // HELPER PEMUTAR & TANGKAP ADEGAN VIDEO
+    // =========================================================================
+    function formatSecondsLabel(sec) {
+      const s = Math.max(0, Math.floor(Number(sec) || 0));
+      const mins = Math.floor(s / 60);
+      const rem = s % 60;
+      return `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+    }
+
+    function detectVideoSource(rawUrl) {
+      const trimmed = (rawUrl || "").trim();
+      if (!trimmed) return null;
+
+      const ytMatch = trimmed.match(
+        /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|v\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/
+      );
+      if (ytMatch && ytMatch[1]) {
+        return { platform: "YouTube", id: ytMatch[1], url: trimmed };
+      }
+
+      if (/^https?:\/\/.+\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(trimmed)) {
+        return { platform: "Video Direct", id: "direct", url: trimmed };
+      }
+
+      if (/instagram\.com/i.test(trimmed)) {
+        return { platform: "Instagram", id: "ig", url: trimmed };
+      }
+      if (/tiktok\.com/i.test(trimmed)) {
+        return { platform: "TikTok", id: "tiktok", url: trimmed };
+      }
+      if (/vimeo\.com/i.test(trimmed)) {
+        return { platform: "Vimeo", id: "vimeo", url: trimmed };
+      }
+      if (/facebook\.com|fb\.watch/i.test(trimmed)) {
+        return { platform: "Facebook", id: "fb", url: trimmed };
+      }
+      if (/twitter\.com|x\.com/i.test(trimmed)) {
+        return { platform: "X / Twitter", id: "x", url: trimmed };
+      }
+      if (/^https?:\/\//i.test(trimmed)) {
+        return { platform: "Tautan Video", id: "web", url: trimmed };
+      }
+      return null;
+    }
+
+    function buildYoutubeScenePool(videoId) {
+      return [
+        { label: "Cover HD", timeTag: "HQ", url: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` },
+        { label: "Adegan Awal", timeTag: "Frame 1", url: `https://i.ytimg.com/vi/${videoId}/1.jpg` },
+        { label: "Adegan Tengah", timeTag: "Frame 2", url: `https://i.ytimg.com/vi/${videoId}/2.jpg` },
+        { label: "Adegan Akhir", timeTag: "Frame 3", url: `https://i.ytimg.com/vi/${videoId}/3.jpg` },
+        { label: "Thumb Medium", timeTag: "MQ", url: `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg` },
+        { label: "Max Res", timeTag: "Max", url: `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg` }
+      ];
+    }
+
+    function sendYoutubePlayerCommand(func, args = []) {
+      const iframe = document.getElementById("sceneYoutubeIframe");
+      if (!iframe || !iframe.contentWindow) return;
+      iframe.contentWindow.postMessage(
+        JSON.stringify({ event: "command", func, args }),
+        "*"
+      );
+    }
+
+    function setupInteractiveVideoPlayer({ platform, mode, youtubeId = "", streamUrl = "", title = "", initialFrames = [] }) {
+      appState.youtubeClip.platform = platform;
+      appState.youtubeClip.mode = mode;
+      appState.youtubeClip.videoId = youtubeId;
+      appState.youtubeClip.videoStreamUrl = streamUrl;
+      appState.youtubeClip.ytEstimatedTime = 0;
+      appState.youtubeClip.playbackRate = 1;
+      appState.youtubeClip.frames = initialFrames;
+      appState.youtubeClip.selectedFrameUrl = initialFrames[0]?.url || null;
+
+      const badge = document.getElementById("videoPlatformBadge");
+      const speedLabel = document.getElementById("videoSpeedLabel");
+      const playerBox = document.getElementById("videoPlayerBox");
+      const nativeVideo = document.getElementById("sceneVideoPlayer");
+      const ytIframe = document.getElementById("sceneYoutubeIframe");
+      const timelineWrap = document.getElementById("nativeTimelineWrapper");
+      const infoText = document.getElementById("videoClipInfoText");
+
+      if (badge) badge.textContent = platform || "Player";
+      if (speedLabel) speedLabel.textContent = "1x";
+      if (infoText) infoText.textContent = title ? `Adegan: ${title}` : "Pilihan Adegan:";
+
+      if (mode === "native" && streamUrl) {
+        playerBox?.classList.remove("hidden");
+        timelineWrap?.classList.remove("hidden");
+        if (ytIframe) {
+          ytIframe.classList.add("hidden");
+          ytIframe.src = "";
+        }
+        if (nativeVideo) {
+          nativeVideo.classList.remove("hidden");
+          nativeVideo.src = streamUrl;
+          nativeVideo.load();
+        }
+      } else if (mode === "youtube" && youtubeId) {
+        playerBox?.classList.remove("hidden");
+        timelineWrap?.classList.add("hidden");
+        if (nativeVideo) {
+          nativeVideo.pause();
+          nativeVideo.classList.add("hidden");
+          nativeVideo.src = "";
+        }
+        if (ytIframe) {
+          ytIframe.classList.remove("hidden");
+          ytIframe.src = `https://www.youtube.com/embed/${youtubeId}?enablejsapi=1&rel=0`;
+        }
+      } else {
+        playerBox?.classList.add("hidden");
+        if (nativeVideo) {
+          nativeVideo.pause();
+          nativeVideo.src = "";
+        }
+        if (ytIframe) ytIframe.src = "";
+      }
+
+      renderVideoClipFrames();
+    }
+
+    function captureCurrentFrameFromNativePlayer() {
+      const video = document.getElementById("sceneVideoPlayer");
+      if (!video || !video.videoWidth || !video.videoHeight) return null;
+
+      const canvas = document.createElement("canvas");
+      const maxW = 640;
+      const ratio = Math.min(1, maxW / video.videoWidth);
+      canvas.width = Math.round(video.videoWidth * ratio);
+      canvas.height = Math.round(video.videoHeight * ratio);
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      const timeTag = formatSecondsLabel(video.currentTime);
+      return {
+        label: `Momen ${timeTag}`,
+        timeTag,
+        url: canvas.toDataURL("image/jpeg", 0.9)
+      };
+    }
+
+    function extractAutoScenesFromVideoUrl(videoUrl, count = 8, randomize = false) {
+      return new Promise((resolve) => {
+        const tempVideo = document.createElement("video");
+        tempVideo.crossOrigin = "anonymous";
+        tempVideo.muted = true;
+        tempVideo.playsInline = true;
+        tempVideo.preload = "auto";
+        tempVideo.src = videoUrl;
+
+        const cleanup = () => {
+          tempVideo.removeAttribute("src");
+          tempVideo.load();
+        };
+
+        const timeoutId = setTimeout(() => {
+          cleanup();
+          resolve([]);
+        }, 9000);
+
+        tempVideo.onloadedmetadata = async () => {
+          const dur = Number.isFinite(tempVideo.duration) && tempVideo.duration > 0 ? tempVideo.duration : 0;
+          if (!dur) {
+            clearTimeout(timeoutId);
+            cleanup();
+            resolve([]);
+            return;
+          }
+
+          const frames = [];
+          const canvas = document.createElement("canvas");
+          const maxW = 480;
+          const scale = Math.min(1, maxW / (tempVideo.videoWidth || 640));
+          canvas.width = Math.round((tempVideo.videoWidth || 640) * scale);
+          canvas.height = Math.round((tempVideo.videoHeight || 360) * scale);
+          const ctx = canvas.getContext("2d");
+
+          for (let i = 0; i < count; i++) {
+            const basePct = (i + 0.5) / count;
+            const jitter = randomize ? (Math.random() - 0.5) * (0.6 / count) : 0;
+            const targetTime = Math.max(0.1, Math.min(dur - 0.1, dur * Math.max(0.02, Math.min(0.98, basePct + jitter))));
+
+            try {
+              await new Promise((resSeek) => {
+                const onSeeked = () => {
+                  tempVideo.removeEventListener("seeked", onSeeked);
+                  resSeek();
+                };
+                tempVideo.addEventListener("seeked", onSeeked);
+                tempVideo.currentTime = targetTime;
+              });
+              ctx.drawImage(tempVideo, 0, 0, canvas.width, canvas.height);
+              const tLabel = formatSecondsLabel(targetTime);
+              frames.push({
+                label: `Adegan ${i + 1}`,
+                timeTag: tLabel,
+                url: canvas.toDataURL("image/jpeg", 0.85)
+              });
+            } catch (_) {
+              break;
+            }
+          }
+
+          clearTimeout(timeoutId);
+          cleanup();
+          resolve(frames);
+        };
+
+        tempVideo.onerror = () => {
+          clearTimeout(timeoutId);
+          cleanup();
+          resolve([]);
+        };
+      });
+    }
+
+    function renderVideoClipFrames() {
+      const resultBox = document.getElementById("youtubeClipResultBox");
+      const grid = document.getElementById("youtubeFramesGrid");
+      if (!resultBox || !grid) return;
+
+      const frames = appState.youtubeClip.frames || [];
+      if (!frames.length) {
+        resultBox.classList.add("hidden");
+        grid.innerHTML = "";
+        return;
+      }
+
+      resultBox.classList.remove("hidden");
+      grid.innerHTML = frames.map((f, idx) => {
+        const selected = f.url === appState.youtubeClip.selectedFrameUrl;
+        return `
+          <button
+            type="button"
+            data-frame-idx="${idx}"
+            class="yt-frame-choice group relative rounded-lg overflow-hidden border-2 transition text-left bg-slate-900 ${
+              selected ? "border-rose-600 ring-2 ring-rose-300" : "border-slate-200 hover:border-rose-400"
+            }"
+          >
+            <img src="${f.url}" alt="${f.label}" class="w-full aspect-video object-cover" />
+            <div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-1.5 py-1 flex items-center justify-between text-[9px] text-white font-semibold">
+              <span class="truncate">${f.label}</span>
+              <span class="bg-black/60 px-1 rounded text-[8px] font-mono">${f.timeTag || ""}</span>
+            </div>
+          </button>
+        `;
+      }).join("");
+
+      grid.querySelectorAll(".yt-frame-choice").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const idx = Number(btn.dataset.frameIdx);
+          if (frames[idx]) {
+            appState.youtubeClip.selectedFrameUrl = frames[idx].url;
+            renderVideoClipFrames();
+          }
+        });
+      });
+    }
+
+    async function fetchImageAsDataUrl(url) {
+      if (!url) throw new Error("URL gambar kosong");
+      if (url.startsWith("data:")) return url;
+
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      return await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    function getEffectiveApiKey() {
+      const savedKey = (localStorage.getItem(API_KEY_STORAGE) || "").trim();
+      return savedKey || apiKey;
+    }
+
+    function updateApiKeyBadgeUI() {
+      const hasCustomKey = Boolean((localStorage.getItem(API_KEY_STORAGE) || "").trim());
+      const btn = document.getElementById("openApiKeyModalBtn");
+      const label = document.getElementById("apiKeyStatusLabel");
+      if (!btn || !label) return;
+      if (hasCustomKey) {
+        btn.className = "px-2.5 py-1.5 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-semibold transition flex items-center gap-1.5";
+        label.textContent = "API Key ✓";
+      } else {
+        btn.className = "px-2.5 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-semibold transition flex items-center gap-1.5";
+        label.textContent = "API Key";
       }
     }
 
@@ -2465,7 +2554,8 @@
     // INTEGRASI GEMINI API (GAMBAR AI, BALON KATA AI & EFEK SUARA AI)
     // =========================================================================
     async function callGeminiWithRetry(modelName, payload, maxRetries = 4) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+      const activeKey = getEffectiveApiKey();
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${activeKey}`;
       let delay = 1000;
 
       for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -2483,7 +2573,9 @@
               continue;
             }
             const errBody = await response.text();
-            throw new Error(`HTTP ${response.status}: ${errBody}`);
+            const err = new Error(`HTTP ${response.status}: ${errBody}`);
+            err.status = response.status;
+            throw err;
           }
 
           return await response.json();
@@ -2554,7 +2646,15 @@
         showToast(`Gambar Panel #${panel.index + 1} berhasil dibuat!`, "success");
       } catch (err) {
         console.error(err);
-        showToast("Gagal membuat gambar AI. Silakan coba lagi.", "error");
+        const isAuthError = err?.status === 400 || err?.status === 403 || /API_KEY|API key/i.test(err?.message || "");
+        if (isAuthError && !getEffectiveApiKey()) {
+          showToast("API Key belum diisi. Klik tombol 'API Key' di atas untuk hosting GitHub/Google Sites.", "error");
+          const apiModal = document.getElementById("apiKeyModal");
+          apiModal?.classList.remove("hidden");
+          apiModal?.classList.add("flex");
+        } else {
+          showToast("Gagal membuat gambar AI. Periksa API Key atau coba lagi.", "error");
+        }
       } finally {
         if (btn) btn.disabled = false;
         if (btnText) btnText.textContent = "Buat Gambar AI";
@@ -3636,6 +3736,39 @@ Kembalikan HANYA array JSON berisi 6 objek dengan format:
         showToast("Halaman komik telah di-reset.");
       });
 
+      // Modal Pengaturan Gemini API Key
+      const apiKeyModal = document.getElementById("apiKeyModal");
+      const apiKeyInput = document.getElementById("customApiKeyInput");
+      const closeApiKeyModal = () => {
+        apiKeyModal?.classList.add("hidden");
+        apiKeyModal?.classList.remove("flex");
+      };
+      document.getElementById("openApiKeyModalBtn")?.addEventListener("click", () => {
+        if (apiKeyInput) apiKeyInput.value = localStorage.getItem(API_KEY_STORAGE) || "";
+        apiKeyModal?.classList.remove("hidden");
+        apiKeyModal?.classList.add("flex");
+      });
+      document.getElementById("closeApiKeyModalBtn")?.addEventListener("click", closeApiKeyModal);
+      document.getElementById("cancelApiKeyBtn")?.addEventListener("click", closeApiKeyModal);
+      document.getElementById("saveApiKeyBtn")?.addEventListener("click", () => {
+        const val = (apiKeyInput?.value || "").trim();
+        if (val) {
+          localStorage.setItem(API_KEY_STORAGE, val);
+          showToast("Gemini API Key berhasil disimpan di browser!", "success");
+        } else {
+          localStorage.removeItem(API_KEY_STORAGE);
+          showToast("API Key dikosongkan.");
+        }
+        updateApiKeyBadgeUI();
+        closeApiKeyModal();
+      });
+      document.getElementById("clearApiKeyBtn")?.addEventListener("click", () => {
+        localStorage.removeItem(API_KEY_STORAGE);
+        if (apiKeyInput) apiKeyInput.value = "";
+        updateApiKeyBadgeUI();
+        showToast("API Key dihapus dari browser.");
+      });
+
       // Mode Atur Sudut Panel Manual
       document.getElementById("toggleCornerEditBtn")?.addEventListener("click", () => {
         appState.cornerEditMode = !appState.cornerEditMode;
@@ -3967,6 +4100,7 @@ Kembalikan HANYA array JSON berisi 6 objek dengan format:
       renderLayoutButtons();
       renderComicGrid();
       syncInspectorUI();
+      updateApiKeyBadgeUI();
       applyCanvasZoom("fit");
       initEventListeners();
       recordHistory();
