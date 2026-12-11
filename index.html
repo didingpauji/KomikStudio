@@ -1218,6 +1218,11 @@
     const API_KEY_STORAGE = "komikstudio_gemini_api_key";
     const TEXT_MODEL = "gemini-3-flash-preview";
     const IMAGE_MODEL = "gemini-3.1-flash-image";
+    const IMAGE_MODEL_FALLBACKS = [
+      "gemini-3.1-flash-image",
+      "gemini-2.5-flash-image",
+      "gemini-2.0-flash-exp-image-generation"
+    ];
 
     const LAYOUTS = [
       {
@@ -2629,11 +2634,31 @@
         const payload = {
           contents: [{ role: "user", parts }],
           generationConfig: {
-            responseModalities: ["IMAGE"]
+            responseModalities: ["TEXT", "IMAGE"]
           }
         };
 
-        const result = await callGeminiWithRetry(IMAGE_MODEL, payload);
+        let result = null;
+        let lastErr = null;
+        const modelsToTry = getEffectiveApiKey()
+          ? IMAGE_MODEL_FALLBACKS
+          : [IMAGE_MODEL];
+
+        for (const modelCandidate of modelsToTry) {
+          try {
+            result = await callGeminiWithRetry(modelCandidate, payload, 2);
+            const hasImage = result?.candidates?.[0]?.content?.parts?.some(p => p.inlineData?.data);
+            if (hasImage) break;
+          } catch (candidateErr) {
+            lastErr = candidateErr;
+            if (candidateErr?.status === 400 || candidateErr?.status === 403) {
+              throw candidateErr;
+            }
+          }
+        }
+
+        if (!result && lastErr) throw lastErr;
+
         const imgPart = result?.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
 
         if (!imgPart || !imgPart.inlineData?.data) {
@@ -2646,14 +2671,26 @@
         showToast(`Gambar Panel #${panel.index + 1} berhasil dibuat!`, "success");
       } catch (err) {
         console.error(err);
-        const isAuthError = err?.status === 400 || err?.status === 403 || /API_KEY|API key/i.test(err?.message || "");
+        let apiDetail = "";
+        try {
+          const rawMsg = err?.message || "";
+          const jsonStart = rawMsg.indexOf("{");
+          if (jsonStart !== -1) {
+            const parsed = JSON.parse(rawMsg.slice(jsonStart));
+            apiDetail = parsed?.error?.message || "";
+          }
+        } catch (_) {}
+
+        const isAuthError = err?.status === 400 || err?.status === 403 || /API_KEY|API key/i.test(apiDetail || err?.message || "");
         if (isAuthError && !getEffectiveApiKey()) {
           showToast("API Key belum diisi. Klik tombol 'API Key' di atas untuk hosting GitHub/Google Sites.", "error");
           const apiModal = document.getElementById("apiKeyModal");
           apiModal?.classList.remove("hidden");
           apiModal?.classList.add("flex");
+        } else if (apiDetail) {
+          showToast(`Gagal: ${apiDetail}`, "error");
         } else {
-          showToast("Gagal membuat gambar AI. Periksa API Key atau coba lagi.", "error");
+          showToast("Gagal membuat gambar AI. Periksa API Key atau kuota akun Anda.", "error");
         }
       } finally {
         if (btn) btn.disabled = false;
