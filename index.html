@@ -1,0 +1,3976 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KomikStudio AI - Pembuat Komik Interaktif</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- jsPDF untuk Ekspor PDF A4 Presisi -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <!-- Google Fonts untuk Teks & Efek Suara Komik -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Bangers&family=Comic+Neue:ital,wght@0,400;0,700;1,700&family=Inter:wght@400;500;600;700;800&family=Luckiest+Guy&family=Permanent+Marker&display=swap"
+    rel="stylesheet"
+  />
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+
+    .font-bangers {
+      font-family: 'Bangers', cursive;
+      letter-spacing: 0.04em;
+    }
+
+    .font-comic-neue {
+      font-family: 'Comic Neue', cursive;
+    }
+
+    .font-marker {
+      font-family: 'Permanent Marker', cursive;
+    }
+
+    .font-luckiest {
+      font-family: 'Luckiest Guy', cursive;
+      letter-spacing: 0.03em;
+    }
+
+    /* Ukuran Baku Kertas Komik Standar A4 Potret (1 : 1.414) */
+    .comic-paper-a4 {
+      width: 680px;
+      height: 962px;
+      transform-origin: top center;
+    }
+
+    .comic-page-shadow {
+      box-shadow: 0 20px 50px -12px rgba(15, 23, 42, 0.18), 0 4px 16px -2px rgba(15, 23, 42, 0.08);
+    }
+
+    /* Gaya Balon Kata */
+    .bubble-speech {
+      border-radius: 50%;
+      border: 3px solid #0f172a;
+      box-shadow: 2px 3px 0px #0f172a;
+    }
+
+    .bubble-tail-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Balon Pikiran (Thought Bubble) */
+    .bubble-thought {
+      border-radius: 9999px;
+      border: 3px solid #0f172a;
+      box-shadow: 2px 3px 0px #0f172a;
+    }
+
+    /* Balon Teriakan (Shout) */
+    .bubble-shout {
+      clip-path: polygon(
+        50% 0%, 63% 12%, 82% 3%, 84% 21%, 100% 24%, 91% 42%, 100% 60%, 86% 69%, 93% 88%, 74% 86%,
+        66% 100%, 50% 89%, 34% 100%, 26% 86%, 7% 88%, 14% 69%, 0% 60%, 9% 42%, 0% 24%, 16% 21%, 18% 3%, 37% 12%
+      );
+      padding: 18% 16% !important;
+      filter: drop-shadow(0px 3px 0px #0f172a);
+    }
+
+    /* Kotak Narasi */
+    .bubble-narration {
+      border-radius: 2px;
+      border: 3px solid #0f172a;
+      box-shadow: 3px 3px 0px #0f172a;
+    }
+
+    /* Balon Bisikan (Garis Putus-putus) */
+    .bubble-whisper {
+      border-radius: 50%;
+      border: 2.5px dashed #0f172a;
+      box-shadow: 1px 2px 0px rgba(15, 23, 42, 0.35);
+    }
+
+    /* Balon Kotak Membulat (Rounded Box Dialog) */
+    .bubble-rounded {
+      border-radius: 16px;
+      border: 3px solid #0f172a;
+      box-shadow: 2px 3px 0px #0f172a;
+    }
+
+    /* Balon Segi Delapan (Comic Octagon / Robot / Radio) */
+    .bubble-octagon {
+      clip-path: polygon(14% 0%, 86% 0%, 100% 22%, 100% 78%, 86% 100%, 14% 100%, 0% 78%, 0% 22%);
+      padding: 12px 16px !important;
+      filter: drop-shadow(0px 3px 0px #0f172a);
+    }
+
+    /* Balon Pita / Spanduk Judul Sub-bab */
+    .bubble-banner {
+      border-radius: 4px;
+      border-top: 3.5px solid #0f172a;
+      border-bottom: 3.5px solid #0f172a;
+      border-left: 8px solid #0f172a;
+      border-right: 8px solid #0f172a;
+      box-shadow: 0 3px 0 #0f172a;
+    }
+
+    /* Efek Suara Onomatope */
+    .sfx-text {
+      text-shadow:
+        -2px -2px 0 #0f172a,
+         2px -2px 0 #0f172a,
+        -2px  2px 0 #0f172a,
+         2px  2px 0 #0f172a,
+         4px  4px 0 #0f172a;
+      line-height: 1;
+    }
+
+    /* Handle Resize */
+    .resize-handle {
+      position: absolute;
+      right: -6px;
+      bottom: -6px;
+      width: 14px;
+      height: 14px;
+      background-color: #3b82f6;
+      border: 2px solid #ffffff;
+      border-radius: 50%;
+      cursor: nwse-resize;
+      z-index: 30;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    }
+
+    /* Handle Sudut Panel Manual */
+    .panel-corner-handle {
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      margin-left: -8px;
+      margin-top: -8px;
+      background-color: #f59e0b;
+      border: 2.5px solid #ffffff;
+      border-radius: 50%;
+      cursor: grab;
+      z-index: 40;
+      box-shadow: 0 2px 5px rgba(15, 23, 42, 0.45);
+      transition: transform 0.1s ease, background-color 0.1s ease;
+    }
+
+    .panel-corner-handle:hover,
+    .panel-corner-handle:active {
+      transform: scale(1.22);
+      background-color: #d97706;
+      cursor: grabbing;
+    }
+
+    /* Scrollbar Ramping */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen lg:h-screen lg:overflow-hidden flex flex-col select-none">
+
+  <!-- HEADER / TOOLBAR ATAS -->
+  <header class="bg-white border-b border-slate-200 px-3 sm:px-4 py-2 flex items-center justify-between gap-2 z-30 shadow-2xs shrink-0">
+    <!-- Kiri: Toggle Sidebar Kiri + Brand -->
+    <div class="flex items-center gap-2">
+      <button
+        id="toggleLeftSidebarBtn"
+        type="button"
+        class="p-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 transition"
+        title="Buka/Tutup Panel Alat Kiri"
+      >
+        <i data-lucide="panel-left" class="w-4 h-4"></i>
+      </button>
+
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-sm">
+          <i data-lucide="book-open-check" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <h1 class="font-bold text-sm sm:text-base tracking-tight text-slate-900 leading-none">
+            KomikStudio <span class="text-indigo-600">AI</span>
+          </h1>
+          <p class="text-[10px] text-slate-400 hidden sm:block mt-0.5">Studio Komik Presisi A4</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tengah: Judul Halaman, Editor Header/Footer & Kontrol Zoom -->
+    <div class="flex items-center gap-2">
+      <div class="hidden md:flex items-center gap-1.5 bg-slate-100 px-2.5 py-1 rounded-xl border border-slate-200">
+        <i data-lucide="edit-3" class="w-3.5 h-3.5 text-slate-400"></i>
+        <input
+          id="comicTitleInput"
+          type="text"
+          value="PETUALANGAN BARU #1"
+    <!-- Tengah: Judul Halaman & Editor Header/Footer -->
+    <div class="flex items-center gap-2">
+      <div class="hidden md:flex items-center gap-1.5 bg-slate-100 px-2.5 py-1 rounded-xl border border-slate-200">
+        <i data-lucide="edit-3" class="w-3.5 h-3.5 text-slate-400"></i>
+        <input
+          id="comicTitleInput"
+          type="text"
+          value="PETUALANGAN BARU #1"
+          class="bg-transparent text-xs font-bold tracking-wider uppercase text-slate-700 focus:outline-none w-32 xl:w-40 text-center"
+          placeholder="Judul Komik..."
+        />
+        <button
+          id="toggleHeaderFooterModalBtn"
+          type="button"
+          class="text-[11px] font-semibold text-indigo-600 hover:bg-indigo-100/80 px-2 py-0.5 rounded-lg border-l border-slate-300 transition flex items-center gap-1"
+          title="Edit Header & Footer Halaman"
+        >
+          <i data-lucide="panel-top-bottom" class="w-3 h-3"></i>
+          <span class="hidden xl:inline">Header & Footer</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Kanan: Undo, Redo, Reset, Export Multi-Format & Toggle Sidebar Kanan -->
+    <div class="flex items-center gap-1.5">
+      <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+        <button
+          id="undoBtn"
+          type="button"
+          disabled
+          class="p-1.5 rounded-lg text-slate-600 hover:bg-white disabled:opacity-40 disabled:pointer-events-none transition"
+          title="Undo (Ctrl+Z)"
+        >
+          <i data-lucide="undo-2" class="w-4 h-4"></i>
+        </button>
+        <button
+          id="redoBtn"
+          type="button"
+          disabled
+          class="p-1.5 rounded-lg text-slate-600 hover:bg-white disabled:opacity-40 disabled:pointer-events-none transition"
+          title="Redo (Ctrl+Y)"
+        >
+          <i data-lucide="redo-2" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <button
+        id="resetPageBtn"
+        type="button"
+        class="p-2 rounded-xl border border-slate-200 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-600 text-slate-600 transition"
+        title="Reset Halaman Komik"
+      >
+        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+      </button>
+
+      <!-- Dropdown Export PNG, JPG, PDF -->
+      <div class="relative">
+        <button
+          id="exportMenuBtn"
+          type="button"
+          class="px-3 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm transition flex items-center gap-1.5"
+        >
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>Export</span>
+          <i data-lucide="chevron-down" class="w-3 h-3 opacity-80"></i>
+        </button>
+
+        <div
+          id="exportDropdownMenu"
+          class="hidden absolute right-0 mt-1.5 w-44 bg-white rounded-2xl shadow-xl border border-slate-200 p-1.5 z-50"
+        >
+          <button
+            type="button"
+            data-export-format="png"
+            class="export-format-btn w-full text-left px-3 py-2 rounded-xl hover:bg-indigo-50 text-xs font-semibold text-slate-700 hover:text-indigo-700 flex items-center justify-between transition"
+          >
+            <span class="flex items-center gap-2"><i data-lucide="image" class="w-3.5 h-3.5 text-indigo-500"></i> Gambar PNG</span>
+            <span class="text-[10px] text-slate-400">HD</span>
+          </button>
+          <button
+            type="button"
+            data-export-format="jpg"
+            class="export-format-btn w-full text-left px-3 py-2 rounded-xl hover:bg-indigo-50 text-xs font-semibold text-slate-700 hover:text-indigo-700 flex items-center justify-between transition"
+          >
+            <span class="flex items-center gap-2"><i data-lucide="file-image" class="w-3.5 h-3.5 text-emerald-500"></i> Gambar JPG</span>
+            <span class="text-[10px] text-slate-400">Ringan</span>
+          </button>
+          <button
+            type="button"
+            data-export-format="pdf"
+            class="export-format-btn w-full text-left px-3 py-2 rounded-xl hover:bg-indigo-50 text-xs font-semibold text-slate-700 hover:text-indigo-700 flex items-center justify-between transition"
+          >
+            <span class="flex items-center gap-2"><i data-lucide="file-text" class="w-3.5 h-3.5 text-rose-500"></i> Dokumen PDF</span>
+            <span class="text-[10px] text-slate-400">A4</span>
+          </button>
+        </div>
+      </div>
+
+      <button
+        id="toggleRightSidebarBtn"
+        type="button"
+        class="p-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 transition"
+        title="Buka/Tutup Inspektor Kanan"
+      >
+        <i data-lucide="panel-right" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- AREA KERJA UTAMA 3 KOLOM -->
+  <div class="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+
+    <!-- SIDEBAR KIRI: TATA LETAK, BALON KATA & EFEK SUARA -->
+    <aside
+      id="leftSidebar"
+      class="w-full lg:w-64 xl:w-72 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 p-3.5 overflow-y-auto shrink-0 space-y-4 transition-all"
+    >
+      <!-- 1. TATA LETAK PANEL -->
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <h2 class="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+            <i data-lucide="layout-grid" class="w-3.5 h-3.5 text-indigo-500"></i>
+            1. Tata Letak Panel
+          </h2>
+          <button
+            id="toggleCornerEditBtn"
+            type="button"
+            class="text-[10px] font-semibold px-2 py-0.5 rounded-md border border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100 transition flex items-center gap-1"
+            title="Tarik sudut-sudut panel secara manual untuk membuat bingkai miring atau custom"
+          >
+            <i data-lucide="move-diagonal" class="w-3 h-3"></i>
+            <span>Atur Sudut</span>
+          </button>
+        </div>
+        <div id="layoutSelector" class="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-3 gap-1.5">
+          <!-- Diisi via JS -->
+        </div>
+        <div id="cornerEditHintBar" class="hidden mt-1.5 p-2 rounded-xl bg-amber-50 border border-amber-200 text-[10px] text-amber-800 flex items-center justify-between gap-1.5">
+          <span>Tarik titik oranye di sudut panel untuk mengubah bentuknya.</span>
+          <button id="resetCornersBtn" type="button" class="px-1.5 py-0.5 rounded bg-white border border-amber-300 font-bold text-amber-700 hover:bg-amber-100 shrink-0">Reset</button>
+        </div>
+      </div>
+
+      <hr class="border-slate-100" />
+
+      <!-- 2. BALON KATA LINTAS PANEL -->
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+            <i data-lucide="message-circle" class="w-3.5 h-3.5 text-indigo-500"></i>
+            2. Balon Kata
+          </h2>
+          <span class="text-[9.5px] font-semibold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded">Bebas Lintas Panel</span>
+        </div>
+
+        <!-- 8 Pilihan Bentuk Balon Kata -->
+        <div class="grid grid-cols-2 gap-1.5">
+          <button type="button" data-add-bubble="speech" class="add-bubble-btn p-2 rounded-xl border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/50 text-left transition flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full border-2 border-slate-800 flex items-center justify-center shrink-0 text-[10px] font-bold">💬</span>
+            <div>
+              <div class="text-[11px] font-bold text-slate-800 leading-tight">Dialog</div>
+              <div class="text-[9px] text-slate-400">Oval klasik</div>
+            </div>
+          </button>
+
+          <button type="button" data-add-bubble="thought" class="add-bubble-btn p-2 rounded-xl border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/50 text-left transition flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full border-2 border-slate-800 flex items-center justify-center shrink-0 text-[10px] font-bold">💭</span>
+            <div>
+              <div class="text-[11px] font-bold text-slate-800 leading-tight">Pikiran</div>
+              <div class="text-[9px] text-slate-400">Dalam hati</div>
+            </div>
+          </button>
+
+          <button type="button" data-add-bubble="shout" class="add-bubble-btn p-2 rounded-xl border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/50 text-left transition flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg bg-amber-100 border border-amber-400 flex items-center justify-center shrink-0 text-[10px] font-bold">💥</span>
+            <div>
+              <div class="text-[11px] font-bold text-slate-800 leading-tight">Teriakan</div>
+              <div class="text-[9px] text-slate-400">Ledakan tajam</div>
+            </div>
+          </button>
+
+          <button type="button" data-add-bubble="narration" class="add-bubble-btn p-2 rounded-xl border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/50 text-left transition flex items-center gap-2">
+            <span class="w-6 h-6 rounded-xs bg-yellow-100 border-2 border-slate-800 flex items-center justify-center shrink-0 text-[10px] font-bold">▭</span>
+            <div>
+              <div class="text-[11px] font-bold text-slate-800 leading-tight">Narasi</div>
+              <div class="text-[9px] text-slate-400">Kotak cerita</div>
+            </div>
+          </button>
+
+          <button type="button" data-add-bubble="whisper" class="add-bubble-btn p-2 rounded-xl border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/50 text-left transition flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full border-2 border-dashed border-slate-700 flex items-center justify-center shrink-0 text-[10px] font-bold">🤫</span>
+            <div>
+              <div class="text-[11px] font-bold text-slate-800 leading-tight">Bisikan</div>
+              <div class="text-[9px] text-slate-400">Putus-putus</div>
+            </div>
+          </button>
+
+          <button type="button" data-add-bubble="rounded" class="add-bubble-btn p-2 rounded-xl border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/50 text-left transition flex items-center gap-2">
+            <span class="w-6 h-6 rounded-md border-2 border-slate-800 flex items-center justify-center shrink-0 text-[10px] font-bold">▢</span>
+            <div>
+              <div class="text-[11px] font-bold text-slate-800 leading-tight">Kotak Bulat</div>
+              <div class="text-[9px] text-slate-400">Dialog modern</div>
+            </div>
+          </button>
+
+          <button type="button" data-add-bubble="octagon" class="add-bubble-btn p-2 rounded-xl border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/50 text-left transition flex items-center gap-2">
+            <span class="w-6 h-6 rounded-xs bg-slate-100 border-2 border-slate-800 flex items-center justify-center shrink-0 text-[10px] font-bold">⬡</span>
+            <div>
+              <div class="text-[11px] font-bold text-slate-800 leading-tight">Segi 8</div>
+              <div class="text-[9px] text-slate-400">Radio / Robot</div>
+            </div>
+          </button>
+
+          <button type="button" data-add-bubble="banner" class="add-bubble-btn p-2 rounded-xl border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/50 text-left transition flex items-center gap-2">
+            <span class="w-6 h-6 rounded-xs border-y-2 border-x-4 border-slate-800 flex items-center justify-center shrink-0 text-[10px] font-bold">🏷️</span>
+            <div>
+              <div class="text-[11px] font-bold text-slate-800 leading-tight">Spanduk</div>
+              <div class="text-[9px] text-slate-400">Label babak</div>
+            </div>
+          </button>
+        </div>
+
+        <!-- Pembuat Balon Kata Otomatis dengan Gemini AI -->
+        <div class="bg-indigo-50/70 border border-indigo-200/80 rounded-2xl p-2.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-700 flex items-center gap-1">
+              <i data-lucide="sparkles" class="w-3 h-3"></i>
+              Buat Balon Kata AI
+            </span>
+            <span class="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-white text-indigo-600 border border-indigo-200">Gemini</span>
+          </div>
+
+          <div class="flex gap-1">
+            <input
+              id="bubbleAiTopicInput"
+              type="text"
+              placeholder="Situasi dialog (mis. kaget)..."
+              class="flex-1 min-w-0 text-[11px] bg-white border border-indigo-200 rounded-xl px-2.5 py-1.5 focus:outline-none focus:border-indigo-500"
+            />
+            <button
+              id="generateBubbleTopicBtn"
+              type="button"
+              class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold transition shrink-0"
+              title="Buat variasi balon kata dari topik ini"
+            >
+              Buat
+            </button>
+          </div>
+
+          <button
+            id="generateBubblePanelBtn"
+            type="button"
+            class="w-full py-1.5 px-2.5 rounded-xl bg-white hover:bg-indigo-100/70 border border-indigo-200 text-indigo-700 text-[11px] font-semibold transition flex items-center justify-center gap-1.5"
+          >
+            <i data-lucide="wand-2" class="w-3 h-3"></i>
+            <span>Buat Balon Sesuai Panel #<span id="sidebarPanelNum">1</span></span>
+          </button>
+
+          <div id="bubbleAiResults" class="space-y-1.5 max-h-40 overflow-y-auto hidden"></div>
+        </div>
+      </div>
+
+      <hr class="border-slate-100" />
+
+      <!-- 3. EFEK SUARA (ONOMATOPE) -->
+      <div class="space-y-2.5">
+        <h2 class="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+          <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-500"></i>
+          3. Efek Suara
+        </h2>
+
+        <div class="grid grid-cols-3 gap-1.5">
+          <button type="button" data-sfx="BOOM!" data-sfx-color="#ef4444" class="add-sfx-btn py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 font-bangers text-sm tracking-wider hover:scale-105 transition">BOOM!</button>
+          <button type="button" data-sfx="POW!" data-sfx-color="#f59e0b" class="add-sfx-btn py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 font-bangers text-sm tracking-wider hover:scale-105 transition">POW!</button>
+          <button type="button" data-sfx="WHOOSH!" data-sfx-color="#2563eb" class="add-sfx-btn py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-600 font-bangers text-sm tracking-wider hover:scale-105 transition">WHOOSH!</button>
+          <button type="button" data-sfx="CRASH!" data-sfx-color="#7c3aed" class="add-sfx-btn py-1.5 rounded-xl bg-violet-50 border border-violet-200 text-violet-600 font-bangers text-sm tracking-wider hover:scale-105 transition">CRASH!</button>
+          <button type="button" data-sfx="ZAP!" data-sfx-color="#eab308" class="add-sfx-btn py-1.5 rounded-xl bg-yellow-50 border border-yellow-200 text-yellow-600 font-bangers text-sm tracking-wider hover:scale-105 transition">ZAP!</button>
+          <button type="button" data-sfx="DUAR!" data-sfx-color="#ea580c" class="add-sfx-btn py-1.5 rounded-xl bg-orange-50 border border-orange-200 text-orange-600 font-bangers text-sm tracking-wider hover:scale-105 transition">DUAR!</button>
+        </div>
+
+        <!-- Pembuat Efek Suara AI dengan Gemini -->
+        <div class="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-2.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-amber-800 flex items-center gap-1">
+              <i data-lucide="sparkles" class="w-3 h-3"></i>
+              Buat Efek Suara AI
+            </span>
+            <span class="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-white text-amber-700 border border-amber-200">Gemini</span>
+          </div>
+
+          <div class="flex gap-1">
+            <input
+              id="sfxAiTopicInput"
+              type="text"
+              placeholder="Aksi (mis. kaca pecah)..."
+              class="flex-1 min-w-0 text-[11px] bg-white border border-amber-200 rounded-xl px-2.5 py-1.5 focus:outline-none focus:border-amber-500"
+            />
+            <button
+              id="generateSfxTopicBtn"
+              type="button"
+              class="px-2.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold transition shrink-0"
+            >
+              Buat
+            </button>
+          </div>
+
+          <button
+            id="generateSfxPanelBtn"
+            type="button"
+            class="w-full py-1.5 px-2.5 rounded-xl bg-white hover:bg-amber-100/70 border border-amber-200 text-amber-800 text-[11px] font-semibold transition flex items-center justify-center gap-1.5"
+          >
+            <i data-lucide="wand-2" class="w-3 h-3"></i>
+            <span>Efek Suara Panel #<span id="sfxPanelNum">1</span></span>
+          </button>
+
+          <div id="sfxAiResults" class="flex flex-wrap gap-1.5 hidden"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- KANVAS UTAMA TENGAH (STANDAR A4 PRESISI 680x962) -->
+    <main
+      id="canvasViewport"
+      class="flex-1 bg-slate-200/70 overflow-auto p-4 sm:p-6 flex flex-col items-center relative"
+    >
+      <!-- Petunjuk Singkat -->
+      <div class="mb-2.5 flex flex-wrap items-center justify-center gap-2 text-[11px] text-slate-600 bg-white/85 backdrop-blur-xs px-3 py-1 rounded-full border border-slate-200/80 shadow-2xs shrink-0">
+        <span class="flex items-center gap-1"><i data-lucide="mouse-pointer-click" class="w-3 h-3 text-indigo-600"></i> Klik panel untuk pilih</span>
+        <span>•</span>
+        <span class="flex items-center gap-1"><i data-lucide="move" class="w-3 h-3 text-indigo-600"></i> Geser balon/efek lintas panel</span>
+        <span>•</span>
+        <span class="flex items-center gap-1"><i data-lucide="move-diagonal" class="w-3 h-3 text-amber-600"></i> Atur sudut panel manual</span>
+      </div>
+
+      <!-- AREA YANG DIEKSPOR KE PNG / JPG / PDF (DIMENSI BAKU PRESISI 680x962) -->
+      <div id="comicZoomStage" class="w-full flex justify-center items-start overflow-visible">
+        <div
+          id="comicPageWrapper"
+          class="comic-paper-a4 relative bg-white p-6 rounded-xl comic-page-shadow border border-slate-300/90 flex flex-col shrink-0"
+        >
+          <!-- Header Judul Halaman Komik -->
+          <div id="comicPageHeader" class="mb-3 pb-2 border-b-[3px] border-slate-900 flex items-center justify-between gap-2 shrink-0">
+            <h2 id="comicPageTitleDisplay" class="font-bangers text-3xl tracking-wider text-slate-900 uppercase leading-none">
+              PETUALANGAN BARU #1
+            </h2>
+            <span id="comicHeaderBadgeDisplay" class="text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 border-2 border-slate-900 rounded text-slate-900 shrink-0 leading-none">
+              EDISI KOMIK
+            </span>
+          </div>
+
+          <!-- Grid / Kanvas Panel Komik -->
+          <div id="comicGridContainer" class="relative flex-1 min-h-0 w-full">
+            <!-- Panel dirender via JS -->
+          </div>
+
+          <!-- Footer Halaman Komik -->
+          <div id="comicPageFooter" class="mt-2.5 pt-1.5 border-t-2 border-slate-900 flex items-center justify-between gap-2 shrink-0 text-[10px] font-bold uppercase tracking-wider text-slate-700">
+            <span id="comicFooterLeftDisplay">KARYA KOMIKSTUDIO AI</span>
+            <span id="comicFooterRightDisplay">HALAMAN 01</span>
+          </div>
+
+          <!-- Lapisan Handle Sudut Manual Panel -->
+          <div id="panelCornerHandlesLayer" class="absolute inset-0 pointer-events-none z-25 overflow-visible">
+            <!-- Titik sudut panel dirender saat mode Atur Sudut aktif -->
+          </div>
+
+          <!-- Lapisan Balon Kata & Efek Suara Lintas Panel -->
+          <div id="pageOverlaysLayer" class="absolute inset-0 pointer-events-none z-20 overflow-visible">
+            <!-- Balon kata & efek suara lintas panel dirender via JS -->
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- INSPEKTOR KANAN: GENERATOR GAMBAR PANEL AI & PENGATURAN BALON/EFEK -->
+    <aside
+      id="rightSidebar"
+      class="w-full lg:w-72 xl:w-80 bg-white border-t lg:border-t-0 lg:border-l border-slate-200 p-3.5 overflow-y-auto shrink-0 space-y-4 transition-all"
+    >
+      <!-- BAGIAN A: GENERATOR GAMBAR AI PANEL AKTIF -->
+      <div class="bg-slate-50/80 border border-slate-200/90 rounded-2xl p-3 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-indigo-700 flex items-center gap-1.5">
+            <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
+            PANEL #<span id="activePanelNumber">1</span>
+          </h3>
+          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">Gemini AI</span>
+        </div>
+
+        <!-- Gaya Visual Komik (10 Aliran dalam 3 Kategori) -->
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">Gaya Visual Komik</label>
+          <select
+            id="artStyleSelect"
+            class="w-full text-xs bg-white border border-slate-300 rounded-xl px-2.5 py-2 font-medium text-slate-700 focus:outline-none focus:border-indigo-500"
+          >
+            <optgroup label="Berdasarkan Gaya Visual">
+              <option value="cartoon">Kartun (Cartoon - Ekspresif & Cerah)</option>
+              <option value="semi-realism">Semi-Realis (Semi-Realism)</option>
+              <option value="realistic">Realistis (Detail Anatomi & Cahaya)</option>
+              <option value="noir">Noir (Kontras Gelap Chiaroscuro)</option>
+            </optgroup>
+            <optgroup label="Berdasarkan Asal & Tradisi Budaya">
+              <option value="manga" selected>Manga Jepang (Hitam Putih & Screentone)</option>
+              <option value="western">Komik Barat (Amerika & Eropa Penuh Warna)</option>
+              <option value="indonesian">Komik Indonesia (Lokal / Silat / Strip)</option>
+            </optgroup>
+            <optgroup label="Berdasarkan Format & Penyajian">
+              <option value="comic-strip">Komik Strip (Humor / 4-Koma Ringan)</option>
+              <option value="webtoon">Webtoon / Komik Digital Gulir</option>
+              <option value="graphic-novel">Buku Komik & Novel Grafis</option>
+            </optgroup>
+          </select>
+        </div>
+
+        <!-- Prompt Teks AI + Salin dari Panel Lain + Panduan Pertanyaan Terstruktur -->
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-1">
+            <label class="block text-[11px] font-semibold text-slate-600">Deskripsi Adegan</label>
+            <div class="flex items-center gap-1">
+              <button
+                type="button"
+                id="copyFromPanel1Btn"
+                class="text-[10px] font-semibold text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-1.5 py-0.5 rounded-md transition flex items-center gap-1"
+                title="Salin deskripsi adegan, isian subjek/latar, dan gaya visual dari Panel #1"
+              >
+                <i data-lucide="copy" class="w-2.5 h-2.5"></i>
+                <span>Salin Panel #1</span>
+              </button>
+              <button
+                type="button"
+                id="togglePromptBuilderBtn"
+                class="text-[10px] font-semibold text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-1.5 py-0.5 rounded-md transition flex items-center gap-1"
+              >
+                <i data-lucide="list-checks" class="w-2.5 h-2.5"></i>
+                <span>Panduan</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Bar Salin Cepat dari Panel Mana Saja -->
+          <div id="copySourcePanelBar" class="hidden flex items-center justify-between gap-1.5 bg-emerald-50/70 border border-emerald-200/80 px-2 py-1 rounded-lg text-[10px]">
+            <span class="text-emerald-800 font-medium">Salin deskripsi dari:</span>
+            <div class="flex items-center gap-1">
+              <select id="copySourcePanelSelect" class="bg-white border border-emerald-300 rounded px-1.5 py-0.5 text-[10px] font-semibold text-slate-700 focus:outline-none">
+                <option value="0">Panel #1</option>
+              </select>
+              <button id="applyCopyFromSelectedBtn" type="button" class="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition">
+                Salin
+              </button>
+            </div>
+          </div>
+
+          <!-- Panel Pertanyaan Terstruktur (1. Subjek, 2. Latar) -->
+          <div id="promptBuilderBox" class="bg-white border border-indigo-200/80 rounded-xl p-2.5 space-y-2 text-[11px]">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-1">
+              <span class="font-bold text-indigo-700 text-[10px] uppercase tracking-wider">Bantu Susun Adegan</span>
+              <button type="button" id="resetPromptBuilderBtn" class="text-[10px] text-slate-400 hover:text-rose-500">Reset Isian</button>
+            </div>
+
+            <!-- 1. Subjek -->
+            <details open class="group border border-slate-100 rounded-lg p-1.5 bg-slate-50/50">
+              <summary class="font-bold text-slate-700 cursor-pointer flex items-center justify-between text-[10.5px]">
+                <span>1. Subjek (Karakter & Pose)</span>
+                <i data-lucide="chevron-down" class="w-3 h-3 text-slate-400"></i>
+              </summary>
+              <div class="mt-1.5 space-y-1.5">
+                <div>
+                  <label class="block text-[9.5px] font-semibold text-slate-500">Siapa (Jumlah, usia/peran, gender, penampilan)</label>
+                  <input id="pbSubjectWho" type="text" placeholder="Contoh: Kakak perempuan & adik laki-laki..." class="pb-field w-full text-[10.5px] bg-white border border-slate-200 rounded-md px-2 py-1 focus:outline-none focus:border-indigo-400" />
+                </div>
+                <div>
+                  <label class="block text-[9.5px] font-semibold text-slate-500">Pose & Gestur</label>
+                  <input id="pbSubjectPose" type="text" placeholder="Berdiri, duduk, berlari, menoleh..." class="pb-field w-full text-[10.5px] bg-white border border-slate-200 rounded-md px-2 py-1 focus:outline-none focus:border-indigo-400" />
+                </div>
+                <div>
+                  <label class="block text-[9.5px] font-semibold text-slate-500">Ekspresi Wajah</label>
+                  <input id="pbSubjectExpression" type="text" placeholder="Tersenyum tipis, melongo, terkejut, serius..." class="pb-field w-full text-[10.5px] bg-white border border-slate-200 rounded-md px-2 py-1 focus:outline-none focus:border-indigo-400" />
+                </div>
+                <div>
+                  <label class="block text-[9.5px] font-semibold text-slate-500">Pakaian & Properti</label>
+                  <input id="pbSubjectOutfit" type="text" placeholder="Jaket kasual, kacamata, tas selempang..." class="pb-field w-full text-[10.5px] bg-white border border-slate-200 rounded-md px-2 py-1 focus:outline-none focus:border-indigo-400" />
+                </div>
+              </div>
+            </details>
+
+            <!-- 2. Latar -->
+            <details class="group border border-slate-100 rounded-lg p-1.5 bg-slate-50/50">
+              <summary class="font-bold text-slate-700 cursor-pointer flex items-center justify-between text-[10.5px]">
+                <span>2. Latar (Lokasi & Suasana)</span>
+                <i data-lucide="chevron-down" class="w-3 h-3 text-slate-400"></i>
+              </summary>
+              <div class="mt-1.5 space-y-1.5">
+                <div>
+                  <label class="block text-[9.5px] font-semibold text-slate-500">Lokasi Spesifik</label>
+                  <input id="pbSettingLocation" type="text" placeholder="Dapur rumah, warung pinggir jalan, ruang kelas..." class="pb-field w-full text-[10.5px] bg-white border border-slate-200 rounded-md px-2 py-1 focus:outline-none focus:border-indigo-400" />
+                </div>
+                <div>
+                  <label class="block text-[9.5px] font-semibold text-slate-500">Elemen Latar Depan, Tengah & Belakang</label>
+                  <input id="pbSettingElements" type="text" placeholder="Meja kayu, rak buku, jendela, pepohonan..." class="pb-field w-full text-[10.5px] bg-white border border-slate-200 rounded-md px-2 py-1 focus:outline-none focus:border-indigo-400" />
+                </div>
+                <div>
+                  <label class="block text-[9.5px] font-semibold text-slate-500">Waktu & Cuaca</label>
+                  <input id="pbSettingTime" type="text" placeholder="Pagi berkabut, terik siang, senja jingga, malam hujan..." class="pb-field w-full text-[10.5px] bg-white border border-slate-200 rounded-md px-2 py-1 focus:outline-none focus:border-indigo-400" />
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <textarea
+            id="panelPromptInput"
+            rows="3"
+            placeholder="Deskripsi lengkap adegan panel akan terangkai di sini atau ketik manual..."
+            class="w-full text-xs bg-white border border-slate-300 rounded-xl p-2.5 focus:outline-none focus:border-indigo-500 resize-none leading-relaxed"
+          ></textarea>
+        </div>
+
+        <!-- Upload Gambar Referensi AI (Opsional) -->
+        <div class="bg-white border border-slate-200 rounded-xl p-2 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[10.5px] font-semibold text-slate-600 flex items-center gap-1">
+              <i data-lucide="image-plus" class="w-3 h-3 text-indigo-500"></i>
+              Gambar Referensi AI (Opsional)
+            </span>
+            <label for="refImageInput" class="cursor-pointer text-[10px] font-bold text-indigo-600 hover:text-indigo-800 px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 transition">
+              Pilih Foto
+            </label>
+            <input id="refImageInput" type="file" accept="image/*" class="hidden" />
+          </div>
+
+          <div id="refImagePreviewContainer" class="hidden flex items-center justify-between gap-2 bg-slate-50 p-1.5 rounded-lg border border-slate-200">
+            <div class="flex items-center gap-2 min-w-0">
+              <img id="refImageThumb" src="" alt="Referensi" class="w-9 h-9 rounded object-cover border border-slate-300 shrink-0" />
+              <span id="refImageName" class="text-[10px] text-slate-600 truncate">referensi.png</span>
+            </div>
+            <button id="removeRefImageBtn" type="button" class="p-1 text-slate-400 hover:text-rose-600 rounded" title="Hapus Referensi">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Ambil Klip dari Link Video (YouTube, IG, TikTok, dll.) -->
+        <div class="bg-white border border-rose-200/80 rounded-xl p-2 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[10.5px] font-semibold text-rose-700 flex items-center gap-1">
+              <i data-lucide="clapperboard" class="w-3.5 h-3.5 text-rose-600"></i>
+              Pemutar & Tangkap Video
+            </span>
+            <div class="flex items-center gap-1">
+              <label for="localVideoFileInput" class="cursor-pointer text-[9.5px] font-bold text-rose-700 hover:text-rose-900 px-1.5 py-0.5 rounded bg-rose-50 hover:bg-rose-100 border border-rose-200 transition" title="Buka file video untuk diputar & ditangkap adegannya">
+                + File Video
+              </label>
+              <input id="localVideoFileInput" type="file" accept="video/*" class="hidden" />
+              <span id="videoPlatformBadge" class="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">Player</span>
+            </div>
+          </div>
+
+          <div class="flex gap-1">
+            <input
+              id="youtubeUrlInput"
+              type="text"
+              placeholder="Tempel link YT, IG, TikTok, MP4..."
+              class="flex-1 min-w-0 text-[10.5px] bg-slate-50 border border-slate-300 rounded-lg px-2 py-1 focus:outline-none focus:border-rose-500"
+            />
+            <button
+              id="fetchYoutubeClipBtn"
+              type="button"
+              class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10.5px] font-semibold transition shrink-0"
+            >
+              Muat
+            </button>
+          </div>
+
+          <!-- Area Pemutar Video Interaktif (Play / Pause / Stop / Tangkap Adegan) -->
+          <div id="videoPlayerBox" class="hidden space-y-1.5 pt-1.5 border-t border-slate-100">
+            <div class="relative aspect-video w-full rounded-lg overflow-hidden bg-slate-950 border border-slate-300">
+              <video id="sceneVideoPlayer" class="w-full h-full object-contain hidden" playsinline crossorigin="anonymous"></video>
+              <iframe
+                id="sceneYoutubeIframe"
+                class="w-full h-full hidden"
+                frameborder="0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowfullscreen
+              ></iframe>
+            </div>
+
+            <!-- Timeline Scrubber (untuk Video Native/File Lokal) -->
+            <div id="nativeTimelineWrapper" class="space-y-0.5">
+              <input id="videoPlayerTimeline" type="range" min="0" max="100" step="0.05" value="0" class="w-full accent-rose-600 cursor-pointer h-1.5" />
+              <div class="flex justify-between text-[9px] font-mono text-slate-500">
+                <span id="videoCurrentTimeText">00:00</span>
+                <span id="videoDurationTimeText">00:00</span>
+              </div>
+            </div>
+
+            <!-- Tombol Kontrol Mundur, Play, Pause, Stop, Percepat & Speed -->
+            <div class="grid grid-cols-5 gap-1">
+              <button id="videoRewindBtn" type="button" class="py-1 px-1 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 text-[9.5px] font-bold flex items-center justify-center gap-0.5 transition" title="Mundur 5 detik">
+                <i data-lucide="rewind" class="w-3 h-3"></i>
+                <span>-5d</span>
+              </button>
+              <button id="videoPlayBtn" type="button" class="py-1 px-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[9.5px] font-semibold flex items-center justify-center gap-0.5 transition" title="Putar Video">
+                <i data-lucide="play" class="w-3 h-3"></i>
+                <span>Play</span>
+              </button>
+              <button id="videoPauseBtn" type="button" class="py-1 px-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[9.5px] font-semibold flex items-center justify-center gap-0.5 transition" title="Jeda Video">
+                <i data-lucide="pause" class="w-3 h-3"></i>
+                <span>Pause</span>
+              </button>
+              <button id="videoStopBtn" type="button" class="py-1 px-1 rounded-lg bg-slate-700 hover:bg-slate-800 text-white text-[9.5px] font-semibold flex items-center justify-center gap-0.5 transition" title="Hentikan & Kembali ke Awal">
+                <i data-lucide="square" class="w-3 h-3"></i>
+                <span>Stop</span>
+              </button>
+              <button id="videoForwardBtn" type="button" class="py-1 px-1 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 text-[9.5px] font-bold flex items-center justify-center gap-0.5 transition" title="Maju 5 detik">
+                <span>+5d</span>
+                <i data-lucide="fast-forward" class="w-3 h-3"></i>
+              </button>
+            </div>
+
+            <!-- Bar Kecepatan Putar (Speed) & Tangkap Adegan -->
+            <div class="flex gap-1">
+              <button
+                id="videoSpeedToggleBtn"
+                type="button"
+                class="px-2 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-[10px] font-bold transition shrink-0 flex items-center gap-1"
+                title="Ubah kecepatan pemutaran video (1x / 1.5x / 2x)"
+              >
+                <i data-lucide="gauge" class="w-3 h-3"></i>
+                <span id="videoSpeedLabel">1x</span>
+              </button>
+
+              <button
+                id="captureCurrentVideoSceneBtn"
+                type="button"
+                class="flex-1 py-1.5 px-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10.5px] font-bold transition flex items-center justify-center gap-1.5 shadow-2xs"
+              >
+                <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+                <span>Tangkap Adegan Saat Ini</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="youtubeClipResultBox" class="hidden space-y-2 pt-1.5 border-t border-slate-100">
+            <div class="flex items-center justify-between gap-1">
+              <div id="videoClipInfoText" class="text-[9.5px] font-semibold text-slate-600 truncate">Pilihan Adegan:</div>
+              <button
+                id="clearCapturedScenesBtn"
+                type="button"
+                class="text-[9px] font-semibold text-slate-400 hover:text-rose-600 transition shrink-0"
+              >
+                Bersihkan
+              </button>
+            </div>
+
+            <!-- Galeri Adegan yang Telah Ditangkap -->
+            <div id="youtubeFramesGrid" class="grid grid-cols-2 gap-1.5 max-h-44 overflow-y-auto pr-0.5"></div>
+
+            <!-- Tombol Cari Adegan Lain -->
+            <button
+              id="findMoreScenesBtn"
+              type="button"
+              class="w-full py-1.5 px-2 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[10px] font-bold transition flex items-center justify-center gap-1.5"
+            >
+              <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+              <span>Cari Adegan Lain</span>
+            </button>
+
+            <div class="grid grid-cols-2 gap-1.5">
+              <button
+                id="applyYoutubeToPanelBtn"
+                type="button"
+                class="py-1.5 px-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[10px] font-semibold transition flex items-center justify-center gap-1"
+              >
+                <i data-lucide="image" class="w-3 h-3"></i>
+                <span>Pasang ke Panel</span>
+              </button>
+              <button
+                id="useYoutubeAsRefBtn"
+                type="button"
+                class="py-1.5 px-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[10px] font-semibold transition flex items-center justify-center gap-1"
+              >
+                <i data-lucide="sparkles" class="w-3 h-3"></i>
+                <span>Jadi Ref AI</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tombol Buat Gambar AI -->
+        <button
+          id="generateAiBtn"
+          type="button"
+          class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-bold text-xs shadow-sm transition flex items-center justify-center gap-2"
+        >
+          <i data-lucide="sparkles" class="w-4 h-4"></i>
+          <span id="generateAiBtnText">Buat Gambar AI</span>
+        </button>
+
+        <!-- Unggah Foto Lokal & Hapus Gambar Panel -->
+        <div class="grid grid-cols-2 gap-1.5">
+          <label
+            for="uploadLocalImageInput"
+            class="cursor-pointer py-1.5 px-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold text-[11px] transition flex items-center justify-center gap-1.5"
+          >
+            <i data-lucide="upload" class="w-3.5 h-3.5 text-slate-500"></i>
+            <span>Unggah Foto</span>
+          </label>
+          <input id="uploadLocalImageInput" type="file" accept="image/*" class="hidden" />
+
+          <button
+            id="clearPanelImageBtn"
+            type="button"
+            class="py-1.5 px-2.5 rounded-xl bg-white hover:bg-rose-50 border border-slate-300 hover:border-rose-200 text-slate-700 hover:text-rose-600 font-semibold text-[11px] transition flex items-center justify-center gap-1.5"
+          >
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            <span>Hapus</span>
+          </button>
+        </div>
+
+        <!-- Zoom Gambar di Dalam Panel -->
+        <div>
+          <div class="flex justify-between text-[10.5px] font-semibold text-slate-500 mb-1">
+            <span>Zoom Gambar Panel</span>
+            <span id="panelZoomLabel">100%</span>
+          </div>
+          <input
+            id="panelZoomSlider"
+            type="range"
+            min="100"
+            max="200"
+            value="100"
+            class="w-full accent-indigo-600 cursor-pointer"
+          />
+        </div>
+      </div>
+
+      <!-- BAGIAN B: INSPEKTOR BALON KATA / EFEK SUARA TERPILIH -->
+      <div id="overlayInspector" class="hidden bg-white border border-indigo-200 rounded-2xl p-3 space-y-3 shadow-2xs">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+          <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
+            <i data-lucide="sliders" class="w-3.5 h-3.5 text-indigo-600"></i>
+            Edit Elemen Terpilih
+          </h4>
+          <button
+            id="deleteOverlayBtn"
+            type="button"
+            class="text-[11px] font-semibold text-rose-600 hover:bg-rose-50 px-2 py-0.5 rounded-lg transition flex items-center gap-1"
+          >
+            <i data-lucide="trash-2" class="w-3 h-3"></i>
+            <span>Hapus</span>
+          </button>
+        </div>
+
+        <!-- Teks Balon / Efek Suara -->
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">Teks Tulisan</label>
+          <textarea
+            id="overlayTextInput"
+            rows="2"
+            class="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl p-2 focus:outline-none focus:border-indigo-500 font-medium"
+          ></textarea>
+        </div>
+
+        <!-- Bentuk Balon Kata (khusus Balon) -->
+        <div id="bubbleTypeWrapper">
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">Bentuk Balon</label>
+          <div class="grid grid-cols-4 gap-1">
+            <button type="button" data-btype="speech" class="btype-btn py-1 text-[10px] font-medium rounded-lg border border-slate-200 hover:bg-slate-50">Dialog</button>
+            <button type="button" data-btype="thought" class="btype-btn py-1 text-[10px] font-medium rounded-lg border border-slate-200 hover:bg-slate-50">Pikiran</button>
+            <button type="button" data-btype="shout" class="btype-btn py-1 text-[10px] font-medium rounded-lg border border-slate-200 hover:bg-slate-50">Teriak</button>
+            <button type="button" data-btype="narration" class="btype-btn py-1 text-[10px] font-medium rounded-lg border border-slate-200 hover:bg-slate-50">Narasi</button>
+            <button type="button" data-btype="whisper" class="btype-btn py-1 text-[10px] font-medium rounded-lg border border-slate-200 hover:bg-slate-50">Bisikan</button>
+            <button type="button" data-btype="rounded" class="btype-btn py-1 text-[10px] font-medium rounded-lg border border-slate-200 hover:bg-slate-50">Kotak</button>
+            <button type="button" data-btype="octagon" class="btype-btn py-1 text-[10px] font-medium rounded-lg border border-slate-200 hover:bg-slate-50">Segi 8</button>
+            <button type="button" data-btype="banner" class="btype-btn py-1 text-[10px] font-medium rounded-lg border border-slate-200 hover:bg-slate-50">Spanduk</button>
+          </div>
+        </div>
+
+        <!-- Posisi / Arah Ekor Balon Kata -->
+        <div id="bubbleTailWrapper">
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">Arah Ekor Balon</label>
+          <div class="grid grid-cols-3 gap-1">
+            <button type="button" data-tail="top-left" class="btail-btn py-1 text-[10px] font-medium rounded-lg border border-slate-200 hover:bg-slate-50">↖ Atas Kiri</button>
+            <button type="button" data-tail="top-center" class="btail-btn py-1 text-[10px] font-medium rounded-lg border border-slate-200 hover:bg-slate-50">↑ Atas</button>
+            <button type="button" data-tail="top-right" class="btail-btn py-1 text-[10px] font-medium rounded-lg border border-slate-200 hover:bg-slate-50">↗ Atas Kanan</button>
+            <button type="button" data-tail="left" class="btail-btn py-1 text-[10px] font-medium rounded-lg border border-slate-200 hover:bg-slate-50">← Kiri</button>
+            <button type="button" data-tail="none" class="btail-btn py-1 text-[10px] font-medium rounded-lg border border-slate-200 hover:bg-slate-50">Tanpa Ekor</button>
+            <button type="button" data-tail="right" class="btail-btn py-1 text-[10px] font-medium rounded-lg border border-slate-200 hover:bg-slate-50">Kanan →</button>
+            <button type="button" data-tail="bottom-left" class="btail-btn py-1 text-[10px] font-medium rounded-lg border border-slate-200 hover:bg-slate-50">↙ Bawah Kiri</button>
+            <button type="button" data-tail="bottom-center" class="btail-btn py-1 text-[10px] font-medium rounded-lg border border-slate-200 hover:bg-slate-50">↓ Bawah</button>
+            <button type="button" data-tail="bottom-right" class="btail-btn py-1 text-[10px] font-medium rounded-lg border border-slate-200 hover:bg-slate-50">↘ Bawah Kanan</button>
+          </div>
+        </div>
+
+        <!-- Pilihan Font Komik -->
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">Jenis Huruf</label>
+          <select
+            id="overlayFontSelect"
+            class="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 focus:outline-none focus:border-indigo-500"
+          >
+            <option value="font-comic-neue">Comic Neue (Dialog Klasik)</option>
+            <option value="font-bangers">Bangers (Judul & Aksi)</option>
+            <option value="font-marker">Permanent Marker (Tulisan Tangan)</option>
+            <option value="font-luckiest">Luckiest Guy (Efek Suara Tebal)</option>
+          </select>
+        </div>
+
+        <!-- Ukuran Huruf -->
+        <div>
+          <div class="flex justify-between text-[11px] font-semibold text-slate-600 mb-1">
+            <span>Ukuran Teks</span>
+            <span id="overlayFontSizeLabel">14px</span>
+          </div>
+          <input
+            id="overlayFontSizeSlider"
+            type="range"
+            min="10"
+            max="56"
+            value="14"
+            class="w-full accent-indigo-600 cursor-pointer"
+          />
+        </div>
+
+        <!-- Warna Teks & Warna Latar Balon -->
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10.5px] font-semibold text-slate-600 mb-1">Warna Teks</label>
+            <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl p-1.5">
+              <input id="overlayTextColor" type="color" value="#0f172a" class="w-6 h-6 rounded cursor-pointer border-0 bg-transparent" />
+              <span id="textColorHex" class="text-[10px] font-mono text-slate-600">#0F172A</span>
+            </div>
+          </div>
+
+          <div id="bgColorPickerWrapper">
+            <label class="block text-[10.5px] font-semibold text-slate-600 mb-1">Warna Balon</label>
+            <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl p-1.5">
+              <input id="overlayBgColor" type="color" value="#ffffff" class="w-6 h-6 rounded cursor-pointer border-0 bg-transparent" />
+              <span id="bgColorHex" class="text-[10px] font-mono text-slate-600">#FFFFFF</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Petunjuk saat belum ada balon/efek yang diklik -->
+      <div id="noOverlaySelectedHint" class="border border-dashed border-slate-200 rounded-2xl p-4 text-center space-y-1.5">
+        <div class="w-8 h-8 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+          <i data-lucide="mouse-pointer-2" class="w-4 h-4"></i>
+        </div>
+        <div class="text-xs font-bold text-slate-700">Pilih balon kata di kanvas</div>
+        <p class="text-[11px] text-slate-400 leading-relaxed">
+          Klik balon kata atau stiker suara untuk mengatur bentuk, arah ekor, font, warna, dan ukuran.
+        </p>
+      </div>
+    </aside>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- MODAL EDIT HEADER & FOOTER HALAMAN -->
+  <div id="headerFooterModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+        <div class="flex items-center gap-2 text-indigo-700">
+          <i data-lucide="panel-top-bottom" class="w-4 h-4"></i>
+          <h4 class="font-bold text-slate-900 text-sm">Pengaturan Header & Footer Halaman</h4>
+        </div>
+        <button id="closeHeaderFooterModalBtn" type="button" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Pengaturan Header -->
+      <div class="space-y-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200/80">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-800">Header Atas</span>
+          <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
+            <input id="showHeaderToggle" type="checkbox" checked class="rounded text-indigo-600 focus:ring-0" />
+            <span>Tampilkan Header</span>
+          </label>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] font-semibold text-slate-600 mb-1">Judul Komik (Kiri)</label>
+            <input id="modalHeaderTitleInput" type="text" value="PETUALANGAN BARU #1" class="w-full text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-indigo-500 font-semibold uppercase" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-semibold text-slate-600 mb-1">Label Badge (Kanan)</label>
+            <input id="modalHeaderBadgeInput" type="text" value="EDISI KOMIK" class="w-full text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-indigo-500 font-semibold uppercase" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Pengaturan Footer -->
+      <div class="space-y-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200/80">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-800">Footer Bawah</span>
+          <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
+            <input id="showFooterToggle" type="checkbox" checked class="rounded text-indigo-600 focus:ring-0" />
+            <span>Tampilkan Footer</span>
+          </label>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] font-semibold text-slate-600 mb-1">Kredit / Nama Seri (Kiri)</label>
+            <input id="modalFooterLeftInput" type="text" value="KARYA KOMIKSTUDIO AI" class="w-full text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-indigo-500 font-semibold uppercase" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-semibold text-slate-600 mb-1">Nomor Halaman (Kanan)</label>
+            <input id="modalFooterRightInput" type="text" value="HALAMAN 01" class="w-full text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-indigo-500 font-semibold uppercase" />
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-end pt-1">
+        <button id="doneHeaderFooterBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700">Selesai</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL KONFIRMASI RESET -->
+  <div id="resetModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center gap-3 text-rose-600">
+        <div class="w-10 h-10 rounded-full bg-rose-100 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h4 class="font-bold text-slate-900 text-sm">Reset Halaman Komik?</h4>
+          <p class="text-xs text-slate-500 mt-0.5">Semua gambar panel, balon kata, dan efek suara akan dihapus.</p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="cancelResetBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Batal</button>
+        <button id="confirmResetBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700">Ya, Reset Semua</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // KONFIGURASI MODEL GEMINI API & DATA TATA LETAK KOMIK
+    // =========================================================================
+    const apiKey = ""; // Otomatis diisi oleh lingkungan runtime
+    const TEXT_MODEL = "gemini-3-flash-preview";
+    const IMAGE_MODEL = "gemini-3.1-flash-image";
+
+    const LAYOUTS = [
+      {
+        id: "1-full",
+        name: "1 Penuh",
+        rects: [{ x: 0, y: 0, w: 1, h: 1 }]
+      },
+      {
+        id: "2-rows",
+        name: "2 Baris",
+        rects: [
+          { x: 0, y: 0, w: 1, h: 0.49 },
+          { x: 0, y: 0.51, w: 1, h: 0.49 }
+        ]
+      },
+      {
+        id: "2-cols",
+        name: "2 Kolom",
+        rects: [
+          { x: 0, y: 0, w: 0.49, h: 1 },
+          { x: 0.51, y: 0, w: 0.49, h: 1 }
+        ]
+      },
+      {
+        id: "3-comic",
+        name: "3 Klasik",
+        rects: [
+          { x: 0, y: 0, w: 1, h: 0.49 },
+          { x: 0, y: 0.51, w: 0.49, h: 0.49 },
+          { x: 0.51, y: 0.51, w: 0.49, h: 0.49 }
+        ]
+      },
+      {
+        id: "4-grid",
+        name: "4 Grid",
+        rects: [
+          { x: 0, y: 0, w: 0.49, h: 0.49 },
+          { x: 0.51, y: 0, w: 0.49, h: 0.49 },
+          { x: 0, y: 0.51, w: 0.49, h: 0.49 },
+          { x: 0.51, y: 0.51, w: 0.49, h: 0.49 }
+        ]
+      },
+      {
+        id: "6-grid",
+        name: "6 Panel",
+        rects: [
+          { x: 0, y: 0, w: 0.49, h: 0.32 },
+          { x: 0.51, y: 0, w: 0.49, h: 0.32 },
+          { x: 0, y: 0.34, w: 0.49, h: 0.32 },
+          { x: 0.51, y: 0.34, w: 0.49, h: 0.32 },
+          { x: 0, y: 0.68, w: 0.49, h: 0.32 },
+          { x: 0.51, y: 0.68, w: 0.49, h: 0.32 }
+        ]
+      },
+      {
+        id: "slant-3",
+        name: "Miring 3",
+        rects: [
+          { x: 0, y: 0, w: 1, h: 0.42, corners: [[0, 0], [1, 0], [1, 0.78], [0, 1]] },
+          { x: 0, y: 0.35, w: 0.52, h: 0.65, corners: [[0, 0.14], [1, 0], [0.88, 1], [0, 1]] },
+          { x: 0.48, y: 0.35, w: 0.52, h: 0.65, corners: [[0.12, 0.14], [1, 0], [1, 1], [0, 1]] }
+        ]
+      },
+      {
+        id: "action-4",
+        name: "Aksi Dinamis",
+        rects: [
+          { x: 0, y: 0, w: 0.62, h: 0.48, corners: [[0, 0], [1, 0], [0.85, 1], [0, 1]] },
+          { x: 0.54, y: 0, w: 0.46, h: 0.48, corners: [[0.20, 0], [1, 0], [1, 1], [0, 1]] },
+          { x: 0, y: 0.50, w: 0.46, h: 0.50, corners: [[0, 0], [1, 0], [0.80, 1], [0, 1]] },
+          { x: 0.38, y: 0.50, w: 0.62, h: 0.50, corners: [[0.15, 0], [1, 0], [1, 1], [0, 1]] }
+        ]
+      },
+      {
+        id: "manga-5",
+        name: "Manga 5",
+        rects: [
+          { x: 0, y: 0, w: 0.65, h: 0.36, corners: [[0, 0], [1, 0], [0.92, 1], [0, 1]] },
+          { x: 0.62, y: 0, w: 0.38, h: 0.36, corners: [[0.14, 0], [1, 0], [1, 1], [0, 1]] },
+          { x: 0, y: 0.38, w: 1, h: 0.30, corners: [[0, 0], [1, 0.08], [1, 0.92], [0, 1]] },
+          { x: 0, y: 0.70, w: 0.49, h: 0.30 },
+          { x: 0.51, y: 0.70, w: 0.49, h: 0.30 }
+        ]
+      }
+    ];
+
+    const STYLE_PROMPTS = {
+      cartoon: "Cartoon comic book illustration style, expressive simplified character proportions, clean bold ink outlines, vibrant flat colors, playful humorous comic strip aesthetic, no text or speech bubbles in image",
+      "semi-realism": "Semi-realistic comic illustration style, balanced expressive character design with realistic anatomy, detailed shading, rich atmospheric colors, no text or speech bubbles in image",
+      realistic: "Realistic painted graphic novel illustration style, lifelike human anatomy, intricate textures, dramatic cinematic lighting and shadows, detailed brushwork, no text or speech bubbles in image",
+      noir: "Noir graphic novel style, high-contrast black and white chiaroscuro lighting, dramatic deep shadows, bold silhouettes, moody atmosphere, no text or speech bubbles in image",
+      manga: "Japanese manga comic illustration style, crisp black and white ink lineart, detailed manga screentone shading, expressive anime eyes, dynamic speed lines, no text or speech bubbles in image",
+      western: "Western comic book illustration style, dynamic superhero/adventure composition, bold ink outlines, dramatic crosshatching, vibrant full-color comic coloring, no text or speech bubbles in image",
+      indonesian: "Indonesian comic illustration style, expressive local character features, vibrant comic art linework and cel-shading, culturally authentic Indonesian setting details, no text or speech bubbles in image",
+      "comic-strip": "Newspaper and social media comic strip illustration style, clean humorous lineart, bright friendly colors, clear readable character expressions, no text or speech bubbles in image",
+      webtoon: "Modern Korean Webtoon digital comic style, clean smooth lineart, soft luminous digital cel-shading, vibrant contemporary aesthetic, no text or speech bubbles in image",
+      "graphic-novel": "Published graphic novel artwork style, fine ink linework, sophisticated color palette, painterly depth and storytelling framing, no text or speech bubbles in image"
+    };
+
+    function createEmptyPanel(index) {
+      return {
+        index,
+        imageUrl: null,
+        prompt: "",
+        style: "manga",
+        zoom: 100,
+        refImageData: null,
+        promptDetails: {
+          who: "",
+          pose: "",
+          expression: "",
+          outfit: "",
+          location: "",
+          elements: "",
+          time: ""
+        }
+      };
+    }
+
+    const appState = {
+      layoutId: "3-comic",
+      selectedPanelIndex: 0,
+      selectedOverlayId: null,
+      cornerEditMode: false,
+      customCorners: {},
+      canvasZoom: "fit",
+      currentScale: 1,
+      leftSidebarCollapsed: false,
+      rightSidebarCollapsed: false,
+      youtubeClip: {
+        platform: null,
+        mode: null, // "native" | "youtube" | "poster"
+        videoId: null,
+        videoStreamUrl: null,
+        duration: 0,
+        playbackRate: 1,
+        ytEstimatedTime: 0,
+        title: "",
+        frames: [],
+        selectedFrameUrl: null
+      },
+      panels: Array.from({ length: 6 }, (_, idx) => createEmptyPanel(idx)),
+      overlays: []
+    };
+
+    function buildYoutubeScenePool(id) {
+      return [
+        { label: "Cover Utama", timeTag: "HD", url: `https://i.ytimg.com/vi/${id}/maxresdefault.jpg` },
+        { label: "Cover Standar", timeTag: "HQ", url: `https://i.ytimg.com/vi/${id}/hqdefault.jpg` },
+        { label: "Awal Adegan", timeTag: "01", url: `https://i.ytimg.com/vi/${id}/1.jpg` },
+        { label: "Tengah Adegan", timeTag: "02", url: `https://i.ytimg.com/vi/${id}/2.jpg` },
+        { label: "Akhir Adegan", timeTag: "03", url: `https://i.ytimg.com/vi/${id}/3.jpg` },
+        { label: "Sorotan HD 1", timeTag: "HD1", url: `https://i.ytimg.com/vi/${id}/hq1.jpg` },
+        { label: "Sorotan HD 2", timeTag: "HD2", url: `https://i.ytimg.com/vi/${id}/hq2.jpg` },
+        { label: "Sorotan HD 3", timeTag: "HD3", url: `https://i.ytimg.com/vi/${id}/hq3.jpg` }
+      ];
+    }
+
+    async function extractAutoScenesFromVideoUrl(streamUrl, count = 8, randomOffset = false) {
+      return await new Promise((resolve) => {
+        const tempVid = document.createElement("video");
+        tempVid.crossOrigin = "anonymous";
+        tempVid.muted = true;
+        tempVid.playsInline = true;
+        tempVid.preload = "auto";
+        tempVid.src = streamUrl;
+
+        const frames = [];
+        const timeoutId = setTimeout(() => resolve(frames), 9000);
+
+        tempVid.onloadedmetadata = async () => {
+          const dur = Number.isFinite(tempVid.duration) && tempVid.duration > 0 ? tempVid.duration : 0;
+          if (!dur) {
+            clearTimeout(timeoutId);
+            resolve(frames);
+            return;
+          }
+
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.min(480, tempVid.videoWidth || 480);
+          canvas.height = Math.round(canvas.width * ((tempVid.videoHeight || 270) / (tempVid.videoWidth || 480)));
+          const ctx = canvas.getContext("2d");
+
+          for (let i = 0; i < count; i++) {
+            const sliceSize = dur / count;
+            const jitter = randomOffset ? (Math.random() * 0.8 + 0.1) : 0.5;
+            const targetTime = Math.min(dur - 0.1, Math.max(0.1, sliceSize * (i + jitter)));
+            try {
+              await new Promise((resSeek) => {
+                const onSeeked = () => {
+                  tempVid.removeEventListener("seeked", onSeeked);
+                  resSeek();
+                };
+                tempVid.addEventListener("seeked", onSeeked);
+                tempVid.currentTime = targetTime;
+              });
+              ctx.drawImage(tempVid, 0, 0, canvas.width, canvas.height);
+              frames.push({
+                label: `Adegan ${i + 1}`,
+                timeTag: formatSecondsLabel(targetTime),
+                url: canvas.toDataURL("image/jpeg", 0.85)
+              });
+            } catch (_) {
+              break;
+            }
+          }
+
+          clearTimeout(timeoutId);
+          resolve(frames);
+        };
+
+        tempVid.onerror = () => {
+          clearTimeout(timeoutId);
+          resolve(frames);
+        };
+      });
+    }
+    function sendYoutubePlayerCommand(funcName, args = []) {
+      const iframe = document.getElementById("sceneYoutubeIframe");
+      if (!iframe || !iframe.contentWindow) return;
+      iframe.contentWindow.postMessage(
+        JSON.stringify({ event: "command", func: funcName, args }),
+        "*"
+      );
+    }
+
+    function setupInteractiveVideoPlayer({ platform, mode, streamUrl = null, youtubeId = null, title = "", initialFrames = [] }) {
+      const playerBox = document.getElementById("videoPlayerBox");
+      const nativeVideo = document.getElementById("sceneVideoPlayer");
+      const ytIframe = document.getElementById("sceneYoutubeIframe");
+      const timelineWrap = document.getElementById("nativeTimelineWrapper");
+      const badgeEl = document.getElementById("videoPlatformBadge");
+      const speedLabel = document.getElementById("videoSpeedLabel");
+
+      if (!playerBox || !nativeVideo || !ytIframe) return;
+
+      // Reset pemutar sebelumnya
+      nativeVideo.pause();
+      nativeVideo.playbackRate = 1;
+      nativeVideo.removeAttribute("src");
+      nativeVideo.load();
+      ytIframe.src = "";
+
+      appState.youtubeClip.platform = platform;
+      appState.youtubeClip.mode = mode;
+      appState.youtubeClip.videoStreamUrl = streamUrl;
+      appState.youtubeClip.videoId = youtubeId;
+      appState.youtubeClip.playbackRate = 1;
+      appState.youtubeClip.ytEstimatedTime = 0;
+      appState.youtubeClip.title = title;
+      appState.youtubeClip.frames = [...initialFrames];
+      appState.youtubeClip.selectedFrameUrl = initialFrames[0]?.url || null;
+
+      if (badgeEl) badgeEl.textContent = platform;
+      if (speedLabel) speedLabel.textContent = "1x";
+
+      if (mode === "native" && streamUrl) {
+        playerBox.classList.remove("hidden");
+        nativeVideo.classList.remove("hidden");
+        ytIframe.classList.add("hidden");
+        timelineWrap?.classList.remove("hidden");
+        nativeVideo.src = streamUrl;
+      } else if (mode === "youtube" && youtubeId) {
+        playerBox.classList.remove("hidden");
+        ytIframe.classList.remove("hidden");
+        nativeVideo.classList.add("hidden");
+        timelineWrap?.classList.add("hidden");
+        ytIframe.src = `https://www.youtube.com/embed/${youtubeId}?enablejsapi=1&rel=0&modestbranding=1`;
+      } else {
+        // Mode poster fallback jika platform sosial membatasi stream langsung
+        playerBox.classList.add("hidden");
+      }
+
+      renderVideoClipFrames();
+    }
+
+    function formatSecondsLabel(sec) {
+      const s = Math.max(0, Math.floor(sec || 0));
+      const m = Math.floor(s / 60);
+      const rem = s % 60;
+      return `${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+    }
+
+    function detectVideoSource(rawUrl) {
+      const inputStr = (rawUrl || "").trim();
+      if (!inputStr) return null;
+
+      const ytMatch = inputStr.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|v\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+      if (ytMatch && ytMatch[1]) {
+        return { platform: "YouTube", id: ytMatch[1], url: inputStr };
+      }
+
+      if (!/^https?:\/\//i.test(inputStr)) return null;
+
+      if (/\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(inputStr)) {
+        return { platform: "Video Direct", id: "direct", url: inputStr };
+      }
+      if (/instagram\.com/i.test(inputStr)) {
+        return { platform: "Instagram", id: "ig", url: inputStr };
+      }
+      if (/tiktok\.com/i.test(inputStr)) {
+        return { platform: "TikTok", id: "tiktok", url: inputStr };
+      }
+      if (/vimeo\.com/i.test(inputStr)) {
+        return { platform: "Vimeo", id: "vimeo", url: inputStr };
+      }
+      if (/facebook\.com|fb\.watch/i.test(inputStr)) {
+        return { platform: "Facebook", id: "fb", url: inputStr };
+      }
+      if (/twitter\.com|x\.com/i.test(inputStr)) {
+        return { platform: "X / Twitter", id: "x", url: inputStr };
+      }
+
+      return { platform: "Link Video", id: "web", url: inputStr };
+    }
+
+    function captureCurrentFrameFromNativePlayer() {
+      const video = document.getElementById("sceneVideoPlayer");
+      if (!video || !video.videoWidth || !video.videoHeight) return null;
+
+      const canvas = document.createElement("canvas");
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      const timeTag = formatSecondsLabel(video.currentTime);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
+      return {
+        label: `Adegan @ ${timeTag}`,
+        timeTag,
+        url: dataUrl
+      };
+    }
+
+    async function fetchImageAsDataUrl(url) {
+      if (url.startsWith("data:")) return url;
+      const response = await fetch(url);
+      if (!response.ok) throw new Error("Gagal mengunduh frame video.");
+      const blob = await response.blob();
+      return await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    function renderVideoClipFrames() {
+      const resultBox = document.getElementById("youtubeClipResultBox");
+      const infoText = document.getElementById("videoClipInfoText");
+      const framesGrid = document.getElementById("youtubeFramesGrid");
+      if (!resultBox || !framesGrid) return;
+
+      const { frames, selectedFrameUrl, title, platform } = appState.youtubeClip;
+      if (!frames || !frames.length) {
+        resultBox.classList.add("hidden");
+        framesGrid.innerHTML = "";
+        return;
+      }
+
+      resultBox.classList.remove("hidden");
+      if (infoText) infoText.textContent = title || `${platform || "Video"} • ${frames.length} Adegan`;
+
+      framesGrid.innerHTML = frames.map((frame, idx) => {
+        const isSelected = frame.url === selectedFrameUrl;
+        return `
+          <button
+            type="button"
+            data-frame-url="${frame.url}"
+            class="yt-frame-choice group relative rounded-lg overflow-hidden border-2 transition text-left bg-slate-100 ${
+              isSelected ? "border-rose-600 ring-2 ring-rose-200" : "border-slate-200 hover:border-rose-300"
+            }"
+          >
+            <div class="aspect-video w-full overflow-hidden bg-slate-900 relative">
+              <img src="${frame.url}" alt="${frame.label}" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/320x180/1e293b/ffffff?text=Adegan+${idx + 1}'" />
+              ${frame.timeTag ? `<span class="absolute bottom-1 right-1 px-1 py-0.2 rounded bg-black/75 text-white text-[8.5px] font-mono">${frame.timeTag}</span>` : ""}
+            </div>
+            <div class="px-1.5 py-0.5 bg-white/95 text-[9px] font-bold text-slate-700 flex items-center justify-between">
+              <span class="truncate">${frame.label}</span>
+              ${isSelected ? '<span class="text-rose-600 shrink-0">✓</span>' : ""}
+            </div>
+          </button>
+        `;
+      }).join("");
+
+      framesGrid.querySelectorAll(".yt-frame-choice").forEach(btn => {
+        btn.addEventListener("click", () => {
+          appState.youtubeClip.selectedFrameUrl = btn.dataset.frameUrl;
+          renderVideoClipFrames();
+        });
+      });
+
+      try {
+        if (window.lucide) lucide.createIcons();
+      } catch (_) {}
+    }
+
+    function getPanelCorners(layoutId, panelIdx) {
+      const custom = appState.customCorners?.[layoutId]?.[panelIdx];
+      if (custom && custom.length === 4) {
+        return custom.map(pt => [pt[0], pt[1]]);
+      }
+      const layout = LAYOUTS.find(l => l.id === layoutId) || LAYOUTS[3];
+      const rect = layout.rects[panelIdx];
+      if (rect && rect.corners) {
+        return rect.corners.map(pt => [pt[0], pt[1]]);
+      }
+      return [[0, 0], [1, 0], [1, 1], [0, 1]];
+    }
+
+    // =========================================================================
+    // SISTEM RIWAYAT UNDO & REDO
+    // =========================================================================
+    const historyStack = [];
+    let historyIndex = -1;
+    let historyDebounceTimer = null;
+
+    function createSnapshot() {
+      return JSON.stringify({
+        title: document.getElementById("comicTitleInput")?.value || "PETUALANGAN BARU #1",
+        headerBadge: document.getElementById("modalHeaderBadgeInput")?.value || "EDISI KOMIK",
+        showHeader: document.getElementById("showHeaderToggle")?.checked ?? true,
+        footerLeft: document.getElementById("modalFooterLeftInput")?.value || "KARYA KOMIKSTUDIO AI",
+        footerRight: document.getElementById("modalFooterRightInput")?.value || "HALAMAN 01",
+        showFooter: document.getElementById("showFooterToggle")?.checked ?? true,
+        layoutId: appState.layoutId,
+        customCorners: appState.customCorners,
+        panels: appState.panels,
+        overlays: appState.overlays
+      });
+    }
+
+    function updateUndoRedoButtons() {
+      const undoBtn = document.getElementById("undoBtn");
+      const redoBtn = document.getElementById("redoBtn");
+      if (undoBtn) undoBtn.disabled = historyIndex <= 0;
+      if (redoBtn) redoBtn.disabled = historyIndex >= historyStack.length - 1;
+    }
+
+    function recordHistory() {
+      const snap = createSnapshot();
+      if (historyIndex >= 0 && historyStack[historyIndex] === snap) return;
+      historyStack.splice(historyIndex + 1);
+      historyStack.push(snap);
+      if (historyStack.length > 30) historyStack.shift();
+      historyIndex = historyStack.length - 1;
+      updateUndoRedoButtons();
+    }
+
+    function recordHistoryDebounced() {
+      clearTimeout(historyDebounceTimer);
+      historyDebounceTimer = setTimeout(() => recordHistory(), 400);
+    }
+
+    function applySnapshot(snapStr) {
+      try {
+        const data = JSON.parse(snapStr);
+        const titleInput = document.getElementById("comicTitleInput");
+        const modalTitleInput = document.getElementById("modalHeaderTitleInput");
+        const titleDisplay = document.getElementById("comicPageTitleDisplay");
+        const modalBadgeInput = document.getElementById("modalHeaderBadgeInput");
+        const badgeDisplay = document.getElementById("comicHeaderBadgeDisplay");
+        const headerToggle = document.getElementById("showHeaderToggle");
+        const pageHeader = document.getElementById("comicPageHeader");
+
+        const modalFooterLeft = document.getElementById("modalFooterLeftInput");
+        const footerLeftDisplay = document.getElementById("comicFooterLeftDisplay");
+        const modalFooterRight = document.getElementById("modalFooterRightInput");
+        const footerRightDisplay = document.getElementById("comicFooterRightDisplay");
+        const footerToggle = document.getElementById("showFooterToggle");
+        const pageFooter = document.getElementById("comicPageFooter");
+
+        if (titleInput) titleInput.value = data.title;
+        if (modalTitleInput) modalTitleInput.value = data.title;
+        if (titleDisplay) titleDisplay.textContent = data.title || "TANPA JUDUL";
+        if (modalBadgeInput && data.headerBadge !== undefined) modalBadgeInput.value = data.headerBadge;
+        if (badgeDisplay && data.headerBadge !== undefined) badgeDisplay.textContent = data.headerBadge || "EDISI KOMIK";
+        if (headerToggle) headerToggle.checked = data.showHeader;
+        if (pageHeader) pageHeader.classList.toggle("hidden", !data.showHeader);
+
+        if (modalFooterLeft && data.footerLeft !== undefined) modalFooterLeft.value = data.footerLeft;
+        if (footerLeftDisplay && data.footerLeft !== undefined) footerLeftDisplay.textContent = data.footerLeft;
+        if (modalFooterRight && data.footerRight !== undefined) modalFooterRight.value = data.footerRight;
+        if (footerRightDisplay && data.footerRight !== undefined) footerRightDisplay.textContent = data.footerRight;
+        if (footerToggle && data.showFooter !== undefined) footerToggle.checked = data.showFooter;
+        if (pageFooter && data.showFooter !== undefined) pageFooter.classList.toggle("hidden", !data.showFooter);
+
+        appState.layoutId = data.layoutId;
+        appState.customCorners = data.customCorners || {};
+        appState.panels = data.panels;
+        appState.overlays = data.overlays;
+        if (!appState.overlays.some(o => o.id === appState.selectedOverlayId)) {
+          appState.selectedOverlayId = null;
+        }
+
+        renderLayoutButtons();
+        renderComicGrid();
+        syncInspectorUI();
+        updateUndoRedoButtons();
+      } catch (e) {
+        console.error("Gagal memulihkan riwayat:", e);
+      }
+    }
+
+    function performUndo() {
+      if (historyIndex <= 0) return;
+      historyIndex--;
+      applySnapshot(historyStack[historyIndex]);
+      showToast("Undo dilakukan.");
+    }
+
+    function performRedo() {
+      if (historyIndex >= historyStack.length - 1) return;
+      historyIndex++;
+      applySnapshot(historyStack[historyIndex]);
+      showToast("Redo dilakukan.");
+    }
+
+    // =========================================================================
+    // HELPER UMUM & ZOOM KANVAS
+    // =========================================================================
+    function generateId(prefix = "el") {
+      return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toastContainer");
+      if (!container) return;
+
+      const colors = {
+        info: "bg-slate-900 text-white border-slate-700",
+        success: "bg-emerald-600 text-white border-emerald-500",
+        error: "bg-rose-600 text-white border-rose-500"
+      };
+
+      const toast = document.createElement("div");
+      toast.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl border shadow-lg text-xs font-semibold flex items-center gap-2 transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        toast.style.transform = "translateY(8px)";
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    function getSelectedPanel() {
+      return appState.panels[appState.selectedPanelIndex] || appState.panels[0];
+    }
+
+    function getSelectedOverlay() {
+      return appState.overlays.find(o => o.id === appState.selectedOverlayId) || null;
+    }
+
+    function applyCanvasZoom(zoomMode = appState.canvasZoom) {
+      appState.canvasZoom = zoomMode;
+      const viewport = document.getElementById("canvasViewport");
+      const stage = document.getElementById("comicZoomStage");
+      const wrapper = document.getElementById("comicPageWrapper");
+      if (!viewport || !stage || !wrapper) return;
+
+      const baseWidth = 680;
+      const baseHeight = 962;
+      let scale = 1;
+
+      if (zoomMode === "fit") {
+        const availW = Math.max(280, viewport.clientWidth - 48);
+        scale = Math.min(1.15, availW / baseWidth);
+      } else {
+        scale = parseFloat(zoomMode) || 1;
+      }
+
+      appState.currentScale = scale;
+      wrapper.style.transform = `scale(${scale})`;
+      stage.style.height = `${Math.ceil(baseHeight * scale) + 16}px`;
+
+      document.querySelectorAll(".zoom-btn").forEach(btn => {
+        const active = btn.dataset.zoom === String(zoomMode);
+        btn.classList.toggle("bg-white", active);
+        btn.classList.toggle("text-indigo-600", active);
+        btn.classList.toggle("shadow-2xs", active);
+        btn.classList.toggle("text-slate-600", !active);
+      });
+    }
+
+    function toggleSidebar(side) {
+      if (side === "left") {
+        appState.leftSidebarCollapsed = !appState.leftSidebarCollapsed;
+        document.getElementById("leftSidebar")?.classList.toggle("hidden", appState.leftSidebarCollapsed);
+      } else {
+        appState.rightSidebarCollapsed = !appState.rightSidebarCollapsed;
+        document.getElementById("rightSidebar")?.classList.toggle("hidden", appState.rightSidebarCollapsed);
+      }
+      setTimeout(() => applyCanvasZoom(), 50);
+    }
+
+    // =========================================================================
+    // RENDER TATA LETAK PANEL, GRID KOMIK & BALON/EFEK LINTAS PANEL
+    // =========================================================================
+    function renderLayoutButtons() {
+      const container = document.getElementById("layoutSelector");
+      if (!container) return;
+
+      container.innerHTML = LAYOUTS.map(layout => {
+        const active = layout.id === appState.layoutId;
+        const polys = layout.rects.map(r => {
+          const pts = (r.corners || [[0, 0], [1, 0], [1, 1], [0, 1]])
+            .map(([cx, cy]) => `${(2 + (r.x + cx * r.w) * 20).toFixed(1)},${(2 + (r.y + cy * r.h) * 20).toFixed(1)}`)
+            .join(" ");
+          return `<polygon points="${pts}" fill="none" stroke="currentColor" stroke-width="1.6"/>`;
+        }).join("");
+
+        return `
+          <button
+            type="button"
+            data-layout-id="${layout.id}"
+            class="layout-choice-btn p-1.5 rounded-xl border transition flex flex-col items-center justify-center gap-1 ${
+              active
+                ? "border-indigo-600 bg-indigo-50/80 text-indigo-700 font-bold shadow-2xs"
+                : "border-slate-200 hover:border-indigo-300 text-slate-600 hover:bg-slate-50 font-medium"
+            }"
+          >
+            <svg viewBox="0 0 24 24" class="w-5 h-5">${polys}</svg>
+            <span class="text-[9.5px] leading-none truncate w-full text-center">${layout.name}</span>
+          </button>
+        `;
+      }).join("");
+
+      container.querySelectorAll(".layout-choice-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          appState.layoutId = btn.dataset.layoutId;
+          const layoutObj = LAYOUTS.find(l => l.id === appState.layoutId) || LAYOUTS[0];
+          if (appState.selectedPanelIndex >= layoutObj.rects.length) {
+            appState.selectedPanelIndex = 0;
+          }
+          renderLayoutButtons();
+          renderComicGrid();
+          syncInspectorUI();
+          recordHistory();
+        });
+      });
+    }
+
+    function renderComicGrid() {
+      const grid = document.getElementById("comicGridContainer");
+      const handlesLayer = document.getElementById("panelCornerHandlesLayer");
+      const wrapper = document.getElementById("comicPageWrapper");
+      if (!grid) return;
+
+      const activeLayout = LAYOUTS.find(l => l.id === appState.layoutId) || LAYOUTS[3];
+      grid.className = "relative flex-1 min-h-0 w-full";
+      grid.innerHTML = "";
+      if (handlesLayer) handlesLayer.innerHTML = "";
+
+      activeLayout.rects.forEach((rect, i) => {
+        const panel = appState.panels[i];
+        const isSelected = i === appState.selectedPanelIndex;
+        const corners = getPanelCorners(activeLayout.id, i);
+        const polyPct = corners.map(([cx, cy]) => `${(cx * 100).toFixed(2)}% ${(cy * 100).toFixed(2)}%`).join(", ");
+
+        const panelEl = document.createElement("div");
+        panelEl.dataset.panelIdx = i;
+        panelEl.className = "comic-panel cursor-pointer select-none";
+        panelEl.style.position = "absolute";
+        panelEl.style.left = `${(rect.x * 100).toFixed(3)}%`;
+        panelEl.style.top = `${(rect.y * 100).toFixed(3)}%`;
+        panelEl.style.width = `${(rect.w * 100).toFixed(3)}%`;
+        panelEl.style.height = `${(rect.h * 100).toFixed(3)}%`;
+        panelEl.style.border = "none";
+        panelEl.style.backgroundColor = "transparent";
+        panelEl.style.zIndex = isSelected ? "10" : "5";
+
+        const clipEl = document.createElement("div");
+        clipEl.className = "w-full h-full bg-white flex items-center justify-center relative overflow-hidden";
+        clipEl.style.clipPath = `polygon(${polyPct})`;
+
+        if (panel.imageUrl) {
+          const img = document.createElement("img");
+          img.src = panel.imageUrl;
+          img.alt = `Panel #${i + 1}`;
+          img.className = "w-full h-full object-cover pointer-events-none select-none";
+          img.style.transform = `scale(${(panel.zoom || 100) / 100})`;
+          clipEl.appendChild(img);
+        } else {
+          const placeholder = document.createElement("div");
+          placeholder.className = "text-center px-3 pointer-events-none select-none";
+          placeholder.innerHTML = `
+            <div class="text-xs font-extrabold tracking-wider text-slate-400">PANEL #${i + 1}</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">Klik untuk isi gambar AI / unggah foto</div>
+          `;
+          clipEl.appendChild(placeholder);
+        }
+
+        const svgBorder = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svgBorder.setAttribute("viewBox", "0 0 100 100");
+        svgBorder.setAttribute("preserveAspectRatio", "none");
+        svgBorder.style.position = "absolute";
+        svgBorder.style.inset = "0";
+        svgBorder.style.width = "100%";
+        svgBorder.style.height = "100%";
+        svgBorder.style.pointerEvents = "none";
+
+        const polyEl = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+        polyEl.setAttribute("points", corners.map(([cx, cy]) => `${cx * 100},${cy * 100}`).join(" "));
+        polyEl.setAttribute("fill", "none");
+        polyEl.setAttribute("stroke", isSelected ? "#2563eb" : "#0f172a");
+        polyEl.setAttribute("stroke-width", isSelected ? "4.5" : "3.5");
+        polyEl.setAttribute("vector-effect", "non-scaling-stroke");
+        svgBorder.appendChild(polyEl);
+
+        panelEl.appendChild(clipEl);
+        panelEl.appendChild(svgBorder);
+
+        panelEl.addEventListener("click", (e) => {
+          e.stopPropagation();
+          appState.selectedPanelIndex = i;
+          appState.selectedOverlayId = null;
+          renderComicGrid();
+          syncInspectorUI();
+        });
+
+        grid.appendChild(panelEl);
+      });
+
+      if (appState.cornerEditMode && handlesLayer && wrapper) {
+        requestAnimationFrame(() => {
+          const wRect = wrapper.getBoundingClientRect();
+          const gRect = grid.getBoundingClientRect();
+          const scale = appState.currentScale || 1;
+          const gridOffsetX = (gRect.left - wRect.left) / scale;
+          const gridOffsetY = (gRect.top - wRect.top) / scale;
+          const gridW = gRect.width / scale;
+          const gridH = gRect.height / scale;
+
+          handlesLayer.innerHTML = "";
+          activeLayout.rects.forEach((rect, pIdx) => {
+            const corners = getPanelCorners(activeLayout.id, pIdx);
+            corners.forEach(([cx, cy], cIdx) => {
+              const hx = gridOffsetX + (rect.x + cx * rect.w) * gridW;
+              const hy = gridOffsetY + (rect.y + cy * rect.h) * gridH;
+
+              const dot = document.createElement("div");
+              dot.className = "panel-corner-handle";
+              dot.style.pointerEvents = "auto";
+              dot.style.left = `${hx}px`;
+              dot.style.top = `${hy}px`;
+              dot.title = `Tarik sudut Panel #${pIdx + 1}`;
+
+              dot.addEventListener("mousedown", (e) => startDragPanelCorner(e, activeLayout.id, pIdx, cIdx, rect, gridW, gridH));
+              dot.addEventListener("touchstart", (e) => startDragPanelCorner(e, activeLayout.id, pIdx, cIdx, rect, gridW, gridH), { passive: false });
+              handlesLayer.appendChild(dot);
+            });
+          });
+        });
+      }
+
+      renderPageOverlays();
+    }
+
+    function startDragPanelCorner(e, layoutId, panelIdx, cornerIdx, rect, gridW, gridH) {
+      e.stopPropagation();
+      if (e.type === "touchstart") e.preventDefault();
+
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      const scale = appState.currentScale || 1;
+
+      const corners = getPanelCorners(layoutId, panelIdx);
+      const startCx = corners[cornerIdx][0];
+      const startCy = corners[cornerIdx][1];
+      let changed = false;
+
+      const onMove = (ev) => {
+        const cx = ev.touches ? ev.touches[0].clientX : ev.clientX;
+        const cy = ev.touches ? ev.touches[0].clientY : ev.clientY;
+        const dxNorm = (cx - clientX) / scale / Math.max(1, rect.w * gridW);
+        const dyNorm = (cy - clientY) / scale / Math.max(1, rect.h * gridH);
+
+        const nextX = Math.max(-0.25, Math.min(1.25, +(startCx + dxNorm).toFixed(3)));
+        const nextY = Math.max(-0.25, Math.min(1.25, +(startCy + dyNorm).toFixed(3)));
+        corners[cornerIdx] = [nextX, nextY];
+
+        if (!appState.customCorners[layoutId]) appState.customCorners[layoutId] = {};
+        appState.customCorners[layoutId][panelIdx] = corners.map(pt => [pt[0], pt[1]]);
+        changed = true;
+        renderComicGrid();
+      };
+
+      const onEnd = () => {
+        window.removeEventListener("mousemove", onMove);
+        window.removeEventListener("mouseup", onEnd);
+        window.removeEventListener("touchmove", onMove);
+        window.removeEventListener("touchend", onEnd);
+        if (changed) recordHistory();
+      };
+
+      window.addEventListener("mousemove", onMove);
+      window.addEventListener("mouseup", onEnd);
+      window.addEventListener("touchmove", onMove, { passive: false });
+      window.addEventListener("touchend", onEnd);
+    }
+
+    function getBubbleTailGeometry(tailDir, w, h) {
+      const dir = tailDir || "bottom-left";
+      if (dir === "none") return null;
+
+      switch (dir) {
+        case "bottom-left":
+          return {
+            tip: [w * 0.24, h + 16],
+            base1: [w * 0.26, h - 2],
+            base2: [w * 0.37, h - 2],
+            dots: [[w * 0.28, h + 7, 5], [w * 0.22, h + 17, 3]]
+          };
+        case "bottom-center":
+          return {
+            tip: [w * 0.50, h + 16],
+            base1: [w * 0.44, h - 2],
+            base2: [w * 0.56, h - 2],
+            dots: [[w * 0.50, h + 7, 5], [w * 0.50, h + 17, 3]]
+          };
+        case "bottom-right":
+          return {
+            tip: [w * 0.76, h + 16],
+            base1: [w * 0.63, h - 2],
+            base2: [w * 0.74, h - 2],
+            dots: [[w * 0.72, h + 7, 5], [w * 0.78, h + 17, 3]]
+          };
+        case "top-left":
+          return {
+            tip: [w * 0.24, -16],
+            base1: [w * 0.26, 2],
+            base2: [w * 0.37, 2],
+            dots: [[w * 0.28, -7, 5], [w * 0.22, -17, 3]]
+          };
+        case "top-center":
+          return {
+            tip: [w * 0.50, -16],
+            base1: [w * 0.44, 2],
+            base2: [w * 0.56, 2],
+            dots: [[w * 0.50, -7, 5], [w * 0.50, -17, 3]]
+          };
+        case "top-right":
+          return {
+            tip: [w * 0.76, -16],
+            base1: [w * 0.63, 2],
+            base2: [w * 0.74, 2],
+            dots: [[w * 0.72, -7, 5], [w * 0.78, -17, 3]]
+          };
+        case "left":
+          return {
+            tip: [-18, h * 0.54],
+            base1: [2, h * 0.40],
+            base2: [2, h * 0.58],
+            dots: [[-8, h * 0.50, 5], [-18, h * 0.53, 3]]
+          };
+        case "right":
+          return {
+            tip: [w + 18, h * 0.54],
+            base1: [w - 2, h * 0.40],
+            base2: [w - 2, h * 0.58],
+            dots: [[w + 8, h * 0.50, 5], [w + 18, h * 0.53, 3]]
+          };
+        default:
+          return null;
+      }
+    }
+
+    function renderPageOverlays() {
+      const layer = document.getElementById("pageOverlaysLayer");
+      if (!layer) return;
+      layer.innerHTML = "";
+
+      appState.overlays.forEach(ov => {
+        const isSelected = ov.id === appState.selectedOverlayId;
+        const el = document.createElement("div");
+        el.dataset.overlayId = ov.id;
+        el.style.position = "absolute";
+        el.style.left = `${ov.x}px`;
+        el.style.top = `${ov.y}px`;
+        el.style.width = `${ov.width}px`;
+        el.style.height = `${ov.height}px`;
+        el.style.pointerEvents = "auto";
+        el.style.cursor = "move";
+        el.style.zIndex = isSelected ? "30" : "20";
+
+        if (ov.kind === "bubble") {
+          const bType = ov.bubbleType || "speech";
+          const tailDir = ov.tailDirection || (["speech", "thought", "whisper", "rounded"].includes(bType) ? "bottom-left" : "none");
+          const typeClassMap = {
+            speech: "bubble-speech",
+            thought: "bubble-thought",
+            shout: "bubble-shout",
+            narration: "bubble-narration",
+            whisper: "bubble-whisper",
+            rounded: "bubble-rounded",
+            octagon: "bubble-octagon",
+            banner: "bubble-banner"
+          };
+
+          el.className = `${typeClassMap[bType] || "bubble-speech"} ${
+            ov.font || "font-comic-neue"
+          } flex items-center justify-center text-center px-3 py-2 font-bold leading-snug select-none`;
+          el.style.backgroundColor = ov.bgColor || "#ffffff";
+          el.style.color = ov.color || "#0f172a";
+          el.style.fontSize = `${ov.fontSize || 14}px`;
+
+          if (isSelected) {
+            el.style.outline = "2.5px dashed #3b82f6";
+            el.style.outlineOffset = "3px";
+          }
+
+          const tailGeom = getBubbleTailGeometry(tailDir, ov.width, ov.height);
+          if (tailGeom && ["speech", "thought", "whisper", "rounded"].includes(bType)) {
+            const tailSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+            tailSvg.setAttribute("class", "bubble-tail-svg");
+            tailSvg.setAttribute("viewBox", `0 0 ${ov.width} ${ov.height}`);
+
+            if (bType === "thought") {
+              tailGeom.dots.forEach(([dx, dy, dr]) => {
+                const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+                c.setAttribute("cx", dx);
+                c.setAttribute("cy", dy);
+                c.setAttribute("r", dr);
+                c.setAttribute("fill", ov.bgColor || "#ffffff");
+                c.setAttribute("stroke", "#0f172a");
+                c.setAttribute("stroke-width", "2.5");
+                tailSvg.appendChild(c);
+              });
+            } else {
+              const p1 = tailGeom.base1;
+              const p2 = tailGeom.base2;
+              const tip = tailGeom.tip;
+
+              const poly = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+              poly.setAttribute("points", `${p1[0]},${p1[1]} ${p2[0]},${p2[1]} ${tip[0]},${tip[1]}`);
+              poly.setAttribute("fill", ov.bgColor || "#ffffff");
+              poly.setAttribute("stroke", "#0f172a");
+              poly.setAttribute("stroke-width", bType === "whisper" ? "2.2" : "2.8");
+              if (bType === "whisper") poly.setAttribute("stroke-dasharray", "4 3");
+              poly.setAttribute("stroke-linejoin", "round");
+              tailSvg.appendChild(poly);
+
+              const coverLine = document.createElementNS("http://www.w3.org/2000/svg", "line");
+              coverLine.setAttribute("x1", p1[0]);
+              coverLine.setAttribute("y1", p1[1]);
+              coverLine.setAttribute("x2", p2[0]);
+              coverLine.setAttribute("y2", p2[1]);
+              coverLine.setAttribute("stroke", ov.bgColor || "#ffffff");
+              coverLine.setAttribute("stroke-width", "4.5");
+              tailSvg.appendChild(coverLine);
+            }
+            el.appendChild(tailSvg);
+          }
+
+          const textSpan = document.createElement("div");
+          textSpan.className = "w-full break-words whitespace-pre-wrap relative z-10";
+          textSpan.textContent = ov.text;
+          el.appendChild(textSpan);
+
+          el.addEventListener("dblclick", (e) => {
+            e.stopPropagation();
+            const textInput = document.getElementById("overlayTextInput");
+            if (textInput) {
+              textInput.focus();
+              textInput.select();
+            }
+          });
+        } else {
+          el.className = `sfx-text ${
+            ov.font || "font-bangers"
+          } flex items-center justify-center text-center font-bold uppercase tracking-wider select-none`;
+          el.style.color = ov.color || "#ef4444";
+          el.style.fontSize = `${ov.fontSize || 34}px`;
+
+          if (isSelected) {
+            el.style.outline = "2.5px dashed #3b82f6";
+            el.style.outlineOffset = "3px";
+          }
+
+          const textSpan = document.createElement("div");
+          textSpan.className = "w-full break-words";
+          textSpan.textContent = ov.text;
+          el.appendChild(textSpan);
+        }
+
+        if (isSelected) {
+          const handle = document.createElement("div");
+          handle.className = "resize-handle";
+          handle.addEventListener("mousedown", (e) => startResizeOverlay(e, ov));
+          handle.addEventListener("touchstart", (e) => startResizeOverlay(e, ov), { passive: false });
+          el.appendChild(handle);
+        }
+
+        el.addEventListener("mousedown", (e) => {
+          if (e.target.classList.contains("resize-handle")) return;
+          startDragOverlay(e, ov);
+        });
+        el.addEventListener("touchstart", (e) => {
+          if (e.target.classList.contains("resize-handle")) return;
+          startDragOverlay(e, ov);
+        }, { passive: false });
+
+        layer.appendChild(el);
+      });
+    }
+
+    // =========================================================================
+    // INTERAKSI TAMBAH, GESER & UBAH UKURAN BALON KATA / EFEK SUARA
+    // =========================================================================
+    function addBubble(bubbleType = "speech", customText = null) {
+      const defaults = {
+        speech: "Halo! Apa yang terjadi di sini?",
+        thought: "Hmm... aku harus berpikir cepat...",
+        shout: "AWAS DI BELAKANGMU!!",
+        narration: "Sementara itu, di sudut kota...",
+        whisper: "Ssst... jangan sampai ada yang dengar...",
+        rounded: "Baiklah, mari kita mulai sekarang!",
+        octagon: "SISTEM AKTIF. TARGET TERDETEKSI.",
+        banner: "BABAK 1: AWAL PERTEMUAN"
+      };
+
+      const hasTailByDefault = ["speech", "thought", "whisper", "rounded"].includes(bubbleType);
+      const offset = (appState.overlays.length % 6) * 22;
+      const newBubble = {
+        id: generateId("bubble"),
+        kind: "bubble",
+        bubbleType,
+        tailDirection: hasTailByDefault ? "bottom-left" : "none",
+        text: customText || defaults[bubbleType] || "Dialog baru...",
+        x: 110 + offset,
+        y: 140 + offset,
+        width: bubbleType === "banner" || bubbleType === "narration" ? 230 : 185,
+        height: bubbleType === "banner" ? 48 : bubbleType === "shout" ? 115 : 86,
+        font: "font-comic-neue",
+        fontSize: 14,
+        color: "#0f172a",
+        bgColor: bubbleType === "narration" ? "#fef9c3" : "#ffffff"
+      };
+
+      appState.overlays.push(newBubble);
+      appState.selectedOverlayId = newBubble.id;
+      renderPageOverlays();
+      syncInspectorUI();
+      recordHistory();
+      showToast("Balon kata ditambahkan ke halaman.");
+    }
+
+    function addSfx(text = "BOOM!", color = "#ef4444") {
+      const offset = (appState.overlays.length % 6) * 22;
+      const newSfx = {
+        id: generateId("sfx"),
+        kind: "sfx",
+        text,
+        x: 190 + offset,
+        y: 230 + offset,
+        width: 175,
+        height: 75,
+        font: "font-bangers",
+        fontSize: 38,
+        color
+      };
+
+      appState.overlays.push(newSfx);
+      appState.selectedOverlayId = newSfx.id;
+      renderPageOverlays();
+      syncInspectorUI();
+      recordHistory();
+      showToast(`Efek suara "${text}" ditambahkan.`);
+    }
+
+    function startDragOverlay(e, ov) {
+      e.stopPropagation();
+      if (e.type === "touchstart") e.preventDefault();
+
+      appState.selectedOverlayId = ov.id;
+      renderPageOverlays();
+      syncInspectorUI();
+
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      const startX = ov.x;
+      const startY = ov.y;
+      const scale = appState.currentScale || 1;
+      let moved = false;
+
+      const onMove = (ev) => {
+        const cx = ev.touches ? ev.touches[0].clientX : ev.clientX;
+        const cy = ev.touches ? ev.touches[0].clientY : ev.clientY;
+        const dx = (cx - clientX) / scale;
+        const dy = (cy - clientY) / scale;
+        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) moved = true;
+
+        ov.x = Math.max(-40, Math.min(680 - 40, Math.round(startX + dx)));
+        ov.y = Math.max(-20, Math.min(962 - 30, Math.round(startY + dy)));
+        renderPageOverlays();
+      };
+
+      const onEnd = () => {
+        window.removeEventListener("mousemove", onMove);
+        window.removeEventListener("mouseup", onEnd);
+        window.removeEventListener("touchmove", onMove);
+        window.removeEventListener("touchend", onEnd);
+        if (moved) recordHistory();
+      };
+
+      window.addEventListener("mousemove", onMove);
+      window.addEventListener("mouseup", onEnd);
+      window.addEventListener("touchmove", onMove, { passive: false });
+      window.addEventListener("touchend", onEnd);
+    }
+
+    function startResizeOverlay(e, ov) {
+      e.stopPropagation();
+      if (e.type === "touchstart") e.preventDefault();
+
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      const startW = ov.width;
+      const startH = ov.height;
+      const scale = appState.currentScale || 1;
+      let resized = false;
+
+      const onMove = (ev) => {
+        const cx = ev.touches ? ev.touches[0].clientX : ev.clientX;
+        const cy = ev.touches ? ev.touches[0].clientY : ev.clientY;
+        const dw = (cx - clientX) / scale;
+        const dh = (cy - clientY) / scale;
+        if (Math.abs(dw) > 1 || Math.abs(dh) > 1) resized = true;
+
+        ov.width = Math.max(70, Math.min(640, Math.round(startW + dw)));
+        ov.height = Math.max(40, Math.min(500, Math.round(startH + dh)));
+        renderPageOverlays();
+      };
+
+      const onEnd = () => {
+        window.removeEventListener("mousemove", onMove);
+        window.removeEventListener("mouseup", onEnd);
+        window.removeEventListener("touchmove", onMove);
+        window.removeEventListener("touchend", onEnd);
+        if (resized) recordHistory();
+      };
+
+      window.addEventListener("mousemove", onMove);
+      window.addEventListener("mouseup", onEnd);
+      window.addEventListener("touchmove", onMove, { passive: false });
+      window.addEventListener("touchend", onEnd);
+    }
+
+    // =========================================================================
+    // SINKRONISASI INSPEKTOR KANAN & PROMPT BUILDER
+    // =========================================================================
+    function buildPromptFromDetails(panel) {
+      const d = panel.promptDetails || {};
+      const parts = [];
+      const subjectParts = [d.who, d.pose, d.expression, d.outfit].filter(Boolean);
+      if (subjectParts.length) parts.push(`Subjek: ${subjectParts.join(", ")}`);
+      const settingParts = [d.location, d.elements, d.time].filter(Boolean);
+      if (settingParts.length) parts.push(`Latar: ${settingParts.join(", ")}`);
+
+      const combined = parts.join(". ");
+      panel.prompt = combined;
+      const promptInput = document.getElementById("panelPromptInput");
+      if (promptInput) promptInput.value = combined;
+    }
+
+    function syncInspectorUI() {
+      const panel = getSelectedPanel();
+      const panelNum = panel.index + 1;
+
+      const activePanelNumberEl = document.getElementById("activePanelNumber");
+      const sidebarPanelNumEl = document.getElementById("sidebarPanelNum");
+      const sfxPanelNumEl = document.getElementById("sfxPanelNum");
+      if (activePanelNumberEl) activePanelNumberEl.textContent = panelNum;
+      if (sidebarPanelNumEl) sidebarPanelNumEl.textContent = panelNum;
+      if (sfxPanelNumEl) sfxPanelNumEl.textContent = panelNum;
+
+      const activeLayout = LAYOUTS.find(l => l.id === appState.layoutId) || LAYOUTS[3];
+      const copyBar = document.getElementById("copySourcePanelBar");
+      const copySelect = document.getElementById("copySourcePanelSelect");
+      const copyBtn1 = document.getElementById("copyFromPanel1Btn");
+      if (copyBtn1) {
+        copyBtn1.classList.toggle("hidden", panel.index === 0);
+      }
+      if (copyBar && copySelect) {
+        if (activeLayout.rects.length > 1) {
+          copyBar.classList.remove("hidden");
+          const prevVal = copySelect.value;
+          copySelect.innerHTML = activeLayout.rects
+            .map((_, idx) => idx !== panel.index ? `<option value="${idx}">Panel #${idx + 1}</option>` : "")
+            .join("");
+          if ([...copySelect.options].some(o => o.value === prevVal)) {
+            copySelect.value = prevVal;
+          }
+        } else {
+          copyBar.classList.add("hidden");
+        }
+      }
+
+      const artStyleSelect = document.getElementById("artStyleSelect");
+      const panelPromptInput = document.getElementById("panelPromptInput");
+      const panelZoomSlider = document.getElementById("panelZoomSlider");
+      const panelZoomLabel = document.getElementById("panelZoomLabel");
+      if (artStyleSelect) artStyleSelect.value = panel.style || "manga";
+      if (panelPromptInput) panelPromptInput.value = panel.prompt || "";
+      if (panelZoomSlider) panelZoomSlider.value = panel.zoom || 100;
+      if (panelZoomLabel) panelZoomLabel.textContent = `${panel.zoom || 100}%`;
+
+      const d = panel.promptDetails || {};
+      document.getElementById("pbSubjectWho").value = d.who || "";
+      document.getElementById("pbSubjectPose").value = d.pose || "";
+      document.getElementById("pbSubjectExpression").value = d.expression || "";
+      document.getElementById("pbSubjectOutfit").value = d.outfit || "";
+      document.getElementById("pbSettingLocation").value = d.location || "";
+      document.getElementById("pbSettingElements").value = d.elements || "";
+      document.getElementById("pbSettingTime").value = d.time || "";
+
+      const refContainer = document.getElementById("refImagePreviewContainer");
+      const refThumb = document.getElementById("refImageThumb");
+      const refName = document.getElementById("refImageName");
+      if (panel.refImageData && refContainer && refThumb && refName) {
+        refThumb.src = `data:${panel.refImageData.mimeType};base64,${panel.refImageData.data}`;
+        refName.textContent = panel.refImageData.name || "referensi.png";
+        refContainer.classList.remove("hidden");
+      } else if (refContainer) {
+        refContainer.classList.add("hidden");
+      }
+
+      const ov = getSelectedOverlay();
+      const overlayInspector = document.getElementById("overlayInspector");
+      const noOverlayHint = document.getElementById("noOverlaySelectedHint");
+
+      if (ov && overlayInspector && noOverlayHint) {
+        overlayInspector.classList.remove("hidden");
+        noOverlayHint.classList.add("hidden");
+
+        document.getElementById("overlayTextInput").value = ov.text || "";
+        document.getElementById("overlayFontSelect").value = ov.font || (ov.kind === "bubble" ? "font-comic-neue" : "font-bangers");
+        document.getElementById("overlayFontSizeSlider").value = ov.fontSize || 14;
+        document.getElementById("overlayFontSizeLabel").textContent = `${ov.fontSize || 14}px`;
+        document.getElementById("overlayTextColor").value = ov.color || "#0f172a";
+        document.getElementById("textColorHex").textContent = (ov.color || "#0f172a").toUpperCase();
+
+        const bubbleTypeWrapper = document.getElementById("bubbleTypeWrapper");
+        const bubbleTailWrapper = document.getElementById("bubbleTailWrapper");
+        const bgColorWrapper = document.getElementById("bgColorPickerWrapper");
+
+        if (ov.kind === "bubble") {
+          bubbleTypeWrapper?.classList.remove("hidden");
+          bgColorWrapper?.classList.remove("hidden");
+          document.getElementById("overlayBgColor").value = ov.bgColor || "#ffffff";
+          document.getElementById("bgColorHex").textContent = (ov.bgColor || "#ffffff").toUpperCase();
+
+          const currentBType = ov.bubbleType || "speech";
+          const supportsTail = ["speech", "thought", "whisper", "rounded"].includes(currentBType);
+          bubbleTailWrapper?.classList.toggle("hidden", !supportsTail);
+
+          document.querySelectorAll(".btype-btn").forEach(btn => {
+            const active = btn.dataset.btype === currentBType;
+            btn.classList.toggle("bg-indigo-600", active);
+            btn.classList.toggle("text-white", active);
+            btn.classList.toggle("border-indigo-600", active);
+          });
+
+          const currentTail = ov.tailDirection || "bottom-left";
+          document.querySelectorAll(".btail-btn").forEach(btn => {
+            const active = btn.dataset.tail === currentTail;
+            btn.classList.toggle("bg-indigo-600", active);
+            btn.classList.toggle("text-white", active);
+            btn.classList.toggle("border-indigo-600", active);
+          });
+        } else {
+          bubbleTypeWrapper?.classList.add("hidden");
+          bubbleTailWrapper?.classList.add("hidden");
+          bgColorWrapper?.classList.add("hidden");
+        }
+      } else if (overlayInspector && noOverlayHint) {
+        overlayInspector.classList.add("hidden");
+        noOverlayHint.classList.remove("hidden");
+      }
+    }
+
+    // =========================================================================
+    // INTEGRASI GEMINI API (GAMBAR AI, BALON KATA AI & EFEK SUARA AI)
+    // =========================================================================
+    async function callGeminiWithRetry(modelName, payload, maxRetries = 4) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+      let delay = 1000;
+
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          const response = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+
+          if (!response.ok) {
+            if ((response.status === 429 || response.status >= 500) && attempt < maxRetries) {
+              await new Promise(r => setTimeout(r, delay));
+              delay *= 2;
+              continue;
+            }
+            const errBody = await response.text();
+            throw new Error(`HTTP ${response.status}: ${errBody}`);
+          }
+
+          return await response.json();
+        } catch (err) {
+          if (attempt === maxRetries) throw err;
+          await new Promise(r => setTimeout(r, delay));
+          delay *= 2;
+        }
+      }
+    }
+
+    function extractCleanJson(rawText) {
+      if (!rawText) return null;
+      const fence = String.fromCharCode(96, 96, 96);
+      let cleaned = rawText.replace(new RegExp(fence + "(?:json)?", "gi"), "").trim();
+      const firstBracket = cleaned.indexOf("[");
+      const lastBracket = cleaned.lastIndexOf("]");
+      if (firstBracket !== -1 && lastBracket !== -1) {
+        cleaned = cleaned.slice(firstBracket, lastBracket + 1);
+      }
+      return JSON.parse(cleaned);
+    }
+
+    async function generatePanelImageAI() {
+      const panel = getSelectedPanel();
+      const promptText = (panel.prompt || "").trim();
+      if (!promptText && !panel.refImageData) {
+        showToast("Isi deskripsi adegan atau unggah gambar referensi terlebih dahulu.", "error");
+        return;
+      }
+
+      const btn = document.getElementById("generateAiBtn");
+      const btnText = document.getElementById("generateAiBtnText");
+      if (btn) btn.disabled = true;
+      if (btnText) btnText.textContent = "Membuat Ilustrasi...";
+
+      try {
+        const styleDesc = STYLE_PROMPTS[panel.style] || STYLE_PROMPTS.manga;
+        const fullPrompt = `${styleDesc}. Scene description: ${promptText || "Transform the reference image into this comic book style cleanly without any text bubbles."}`;
+
+        const parts = [{ text: fullPrompt }];
+        if (panel.refImageData && panel.refImageData.data) {
+          parts.push({
+            inlineData: {
+              mimeType: panel.refImageData.mimeType || "image/png",
+              data: panel.refImageData.data
+            }
+          });
+        }
+
+        const payload = {
+          contents: [{ role: "user", parts }],
+          generationConfig: {
+            responseModalities: ["IMAGE"]
+          }
+        };
+
+        const result = await callGeminiWithRetry(IMAGE_MODEL, payload);
+        const imgPart = result?.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+
+        if (!imgPart || !imgPart.inlineData?.data) {
+          throw new Error("Respons gambar AI tidak ditemukan.");
+        }
+
+        panel.imageUrl = `data:${imgPart.inlineData.mimeType || "image/png"};base64,${imgPart.inlineData.data}`;
+        renderComicGrid();
+        recordHistory();
+        showToast(`Gambar Panel #${panel.index + 1} berhasil dibuat!`, "success");
+      } catch (err) {
+        console.error(err);
+        showToast("Gagal membuat gambar AI. Silakan coba lagi.", "error");
+      } finally {
+        if (btn) btn.disabled = false;
+        if (btnText) btnText.textContent = "Buat Gambar AI";
+      }
+    }
+
+    async function generateBubblesWithGemini(usePanelContext = false) {
+      const panel = getSelectedPanel();
+      const topic = document.getElementById("bubbleAiTopicInput")?.value.trim();
+      const contextText = usePanelContext ? (panel.prompt || "Adegan komik seru") : (topic || panel.prompt || "Percakapan komik");
+
+      const resultsBox = document.getElementById("bubbleAiResults");
+      if (resultsBox) {
+        resultsBox.classList.remove("hidden");
+        resultsBox.innerHTML = `<div class="text-[11px] text-indigo-600 font-medium py-2 text-center animate-pulse">Gemini merangkai dialog komik...</div>`;
+      }
+
+      try {
+        const prompt = `Buatkan 4 ide teks balon kata komik bahasa Indonesia yang natural dan ekspresif berdasarkan konteks: "${contextText}".
+Kembalikan HANYA array JSON berisi 4 objek dengan format:
+[
+  {"type": "speech", "label": "Dialog", "text": "..."},
+  {"type": "thought", "label": "Pikiran", "text": "..."},
+  {"type": "shout", "label": "Teriakan", "text": "..."},
+  {"type": "narration", "label": "Narasi", "text": "..."}
+]`;
+
+        const payload = {
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: "application/json" }
+        };
+
+        const result = await callGeminiWithRetry(TEXT_MODEL, payload);
+        const raw = result?.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
+        const items = extractCleanJson(raw);
+
+        if (!Array.isArray(items) || !items.length) throw new Error("Format tidak valid");
+
+        resultsBox.innerHTML = "";
+        items.forEach(item => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "w-full text-left p-2 rounded-xl bg-white hover:bg-indigo-100/70 border border-indigo-200/80 transition block";
+          btn.innerHTML = `
+            <div class="text-[9.5px] font-bold uppercase text-indigo-600">${item.label || item.type}</div>
+            <div class="text-[11px] text-slate-800 font-medium leading-snug mt-0.5">"${item.text}"</div>
+          `;
+          btn.addEventListener("click", () => {
+            addBubble(item.type || "speech", item.text);
+          });
+          resultsBox.appendChild(btn);
+        });
+      } catch (err) {
+        console.error(err);
+        if (resultsBox) {
+          resultsBox.innerHTML = `<div class="text-[10.5px] text-rose-600 p-1.5">Gagal membuat balon kata AI. Coba lagi.</div>`;
+        }
+      }
+    }
+
+    async function generateSfxWithGemini(usePanelContext = false) {
+      const panel = getSelectedPanel();
+      const topic = document.getElementById("sfxAiTopicInput")?.value.trim();
+      const contextText = usePanelContext ? (panel.prompt || "Aksi komik") : (topic || panel.prompt || "Ledakan dan gerakan cepat");
+
+      const resultsBox = document.getElementById("sfxAiResults");
+      if (resultsBox) {
+        resultsBox.classList.remove("hidden");
+        resultsBox.innerHTML = `<div class="text-[11px] text-amber-700 font-medium py-1.5 w-full text-center animate-pulse">Gemini membuat efek suara...</div>`;
+      }
+
+      try {
+        const prompt = `Buatkan 6 kata efek suara komik (onomatope) singkat & ekspresif dalam bahasa Indonesia/komik untuk aksi: "${contextText}".
+Kembalikan HANYA array JSON berisi 6 objek dengan format:
+[{"text": "BRAKK!", "color": "#ef4444"}, {"text": "WUUUSH!", "color": "#2563eb"}]`;
+
+        const payload = {
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: "application/json" }
+        };
+
+        const result = await callGeminiWithRetry(TEXT_MODEL, payload);
+        const raw = result?.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
+        const items = extractCleanJson(raw);
+
+        if (!Array.isArray(items) || !items.length) throw new Error("Format tidak valid");
+
+        resultsBox.innerHTML = "";
+        items.forEach(item => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "px-2.5 py-1 rounded-xl bg-white hover:scale-105 border border-amber-300 font-bangers text-sm tracking-wider shadow-2xs transition";
+          btn.style.color = item.color || "#ef4444";
+          btn.textContent = item.text;
+          btn.addEventListener("click", () => {
+            addSfx(item.text, item.color || "#ef4444");
+          });
+          resultsBox.appendChild(btn);
+        });
+      } catch (err) {
+        console.error(err);
+        if (resultsBox) {
+          resultsBox.innerHTML = `<div class="text-[10.5px] text-rose-600 p-1">Gagal membuat efek suara AI.</div>`;
+        }
+      }
+    }
+
+    // =========================================================================
+    // EKSPOR PRESISI 100% IDENTIK DENGAN PREVIEW (PNG, JPG & PDF A4)
+    // =========================================================================
+    function drawRoundedRectPath(ctx, x, y, w, h, r) {
+      const radius = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.lineTo(x + w - radius, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+      ctx.lineTo(x + w, y + h - radius);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+      ctx.lineTo(x + radius, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+      ctx.lineTo(x, y + radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+      ctx.closePath();
+    }
+
+    function drawStarburstPath(ctx, x, y, w, h) {
+      const pts = [
+        [0.50, 0.00], [0.63, 0.12], [0.82, 0.03], [0.84, 0.21], [1.00, 0.24],
+        [0.91, 0.42], [1.00, 0.60], [0.86, 0.69], [0.93, 0.88], [0.74, 0.86],
+        [0.66, 1.00], [0.50, 0.89], [0.34, 1.00], [0.26, 0.86], [0.07, 0.88],
+        [0.14, 0.69], [0.00, 0.60], [0.09, 0.42], [0.00, 0.24], [0.16, 0.21],
+        [0.18, 0.03], [0.37, 0.12]
+      ];
+      ctx.beginPath();
+      pts.forEach(([px, py], i) => {
+        const cx = x + px * w;
+        const cy = y + py * h;
+        if (i === 0) ctx.moveTo(cx, cy);
+        else ctx.lineTo(cx, cy);
+      });
+      ctx.closePath();
+    }
+
+    function drawOctagonPath(ctx, x, y, w, h) {
+      const pts = [
+        [0.14, 0.00], [0.86, 0.00], [1.00, 0.22], [1.00, 0.78],
+        [0.86, 1.00], [0.14, 1.00], [0.00, 0.78], [0.00, 0.22]
+      ];
+      ctx.beginPath();
+      pts.forEach(([px, py], i) => {
+        const cx = x + px * w;
+        const cy = y + py * h;
+        if (i === 0) ctx.moveTo(cx, cy);
+        else ctx.lineTo(cx, cy);
+      });
+      ctx.closePath();
+    }
+
+    function wrapCanvasLines(ctx, text, maxWidth) {
+      const paragraphs = String(text || "").split("\n");
+      const lines = [];
+      paragraphs.forEach(para => {
+        const words = para.split(/\s+/).filter(Boolean);
+        if (!words.length) {
+          lines.push("");
+          return;
+        }
+        let current = words[0];
+        for (let i = 1; i < words.length; i++) {
+          const test = `${current} ${words[i]}`;
+          if (ctx.measureText(test).width <= maxWidth) {
+            current = test;
+          } else {
+            lines.push(current);
+            current = words[i];
+          }
+        }
+        lines.push(current);
+      });
+      return lines;
+    }
+
+    function loadImageElement(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = src;
+      });
+    }
+
+    async function renderExactComicCanvas(scaleFactor = 2.5) {
+      if (document.fonts && document.fonts.ready) {
+        await document.fonts.ready;
+      }
+
+      const pageEl = document.getElementById("comicPageWrapper");
+      const pageRect = pageEl.getBoundingClientRect();
+      const baseW = 680;
+      const baseH = 962;
+      const domScaleX = pageRect.width / baseW || 1;
+      const domScaleY = pageRect.height / baseH || 1;
+
+      const toPageCoords = (el) => {
+        const r = el.getBoundingClientRect();
+        return {
+          x: (r.left - pageRect.left) / domScaleX,
+          y: (r.top - pageRect.top) / domScaleY,
+          w: r.width / domScaleX,
+          h: r.height / domScaleY
+        };
+      };
+
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(baseW * scaleFactor);
+      canvas.height = Math.round(baseH * scaleFactor);
+      const ctx = canvas.getContext("2d");
+      ctx.scale(scaleFactor, scaleFactor);
+
+      // 1. Latar Kertas Putih Halaman Komik
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, baseW, baseH);
+
+      // 2. Header Judul Halaman (jika tampil)
+      const headerEl = document.getElementById("comicPageHeader");
+      if (headerEl && !headerEl.classList.contains("hidden")) {
+        const hBox = toPageCoords(headerEl);
+        const titleText = (document.getElementById("comicPageTitleDisplay")?.textContent || "").trim().toUpperCase();
+
+        ctx.save();
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "700 30px 'Bangers', cursive, sans-serif";
+        ctx.textBaseline = "middle";
+        ctx.textAlign = "left";
+        ctx.fillText(titleText, hBox.x, hBox.y + (hBox.h - 11) / 2);
+
+        const badgeText = (document.getElementById("comicHeaderBadgeDisplay")?.textContent || "EDISI KOMIK").trim().toUpperCase();
+        if (badgeText) {
+          ctx.font = "700 10px 'Inter', sans-serif";
+          const badgeTextW = ctx.measureText(badgeText).width;
+          const badgeW = badgeTextW + 18;
+          const badgeH = 20;
+          const badgeX = hBox.x + hBox.w - badgeW;
+          const badgeY = hBox.y + (hBox.h - 11 - badgeH) / 2;
+
+          ctx.strokeStyle = "#0f172a";
+          ctx.lineWidth = 2;
+          drawRoundedRectPath(ctx, badgeX, badgeY, badgeW, badgeH, 4);
+          ctx.stroke();
+
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(badgeText, badgeX + badgeW / 2, badgeY + badgeH / 2 + 0.5);
+        }
+
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(hBox.x, hBox.y + hBox.h - 3, hBox.w, 3);
+        ctx.restore();
+      }
+
+      // 3. Gambar Seluruh Panel Komik sesuai Posisi & Poligon Sudut Layar
+      const activeLayout = LAYOUTS.find(l => l.id === appState.layoutId) || LAYOUTS[3];
+      const panelEls = Array.from(document.querySelectorAll("#comicGridContainer .comic-panel"));
+
+      for (let i = 0; i < activeLayout.rects.length; i++) {
+        const panelData = appState.panels[i];
+        const panelEl = panelEls[i];
+        if (!panelEl) continue;
+
+        const pBox = toPageCoords(panelEl);
+        const corners = getPanelCorners(activeLayout.id, i);
+        const polyPts = corners.map(([cx, cy]) => [pBox.x + cx * pBox.w, pBox.y + cy * pBox.h]);
+
+        ctx.save();
+        ctx.beginPath();
+        polyPts.forEach(([px, py], idx) => {
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.closePath();
+        ctx.fillStyle = "#ffffff";
+        ctx.fill();
+        ctx.clip();
+
+        if (panelData && panelData.imageUrl) {
+          try {
+            const img = await loadImageElement(panelData.imageUrl);
+            const zoomFactor = (panelData.zoom || 100) / 100;
+            const coverScale = Math.max(pBox.w / img.naturalWidth, pBox.h / img.naturalHeight) * zoomFactor;
+            const drawW = img.naturalWidth * coverScale;
+            const drawH = img.naturalHeight * coverScale;
+            const drawX = pBox.x + (pBox.w - drawW) / 2;
+            const drawY = pBox.y + (pBox.h - drawH) / 2;
+
+            ctx.drawImage(img, drawX, drawY, drawW, drawH);
+          } catch (e) {
+            console.warn("Gagal memuat gambar panel saat ekspor:", e);
+          }
+        }
+        ctx.restore();
+
+        ctx.save();
+        ctx.beginPath();
+        polyPts.forEach(([px, py], idx) => {
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.closePath();
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 3.5;
+        ctx.lineJoin = "miter";
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 3B. Gambar Footer Halaman Komik (jika tampil)
+      const footerEl = document.getElementById("comicPageFooter");
+      if (footerEl && !footerEl.classList.contains("hidden")) {
+        const fBox = toPageCoords(footerEl);
+        const fLeftText = (document.getElementById("comicFooterLeftDisplay")?.textContent || "").trim().toUpperCase();
+        const fRightText = (document.getElementById("comicFooterRightDisplay")?.textContent || "").trim().toUpperCase();
+
+        ctx.save();
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(fBox.x, fBox.y, fBox.w, 2);
+
+        ctx.fillStyle = "#334155";
+        ctx.font = "700 10px 'Inter', sans-serif";
+        ctx.textBaseline = "middle";
+        const textY = fBox.y + 8 + (fBox.h - 8) / 2;
+
+        ctx.textAlign = "left";
+        ctx.fillText(fLeftText, fBox.x, textY);
+
+        ctx.textAlign = "right";
+        ctx.fillText(fRightText, fBox.x + fBox.w, textY);
+        ctx.restore();
+      }
+
+      // 4. Gambar Seluruh Balon Kata & Efek Suara Lintas Panel
+      const overlayEls = Array.from(document.querySelectorAll("#pageOverlaysLayer [data-overlay-id]"));
+      appState.overlays.forEach(ov => {
+        const domEl = overlayEls.find(el => el.dataset.overlayId === ov.id);
+        const box = domEl
+          ? toPageCoords(domEl)
+          : { x: ov.x, y: ov.y, w: ov.width, h: ov.height };
+
+        ctx.save();
+        const fontSize = ov.fontSize || 14;
+        const textColor = ov.color || "#0f172a";
+        const bgColor = ov.bgColor || "#ffffff";
+
+        if (ov.kind === "bubble") {
+          const bType = ov.bubbleType || "speech";
+          const tailDir = ov.tailDirection || (["speech", "thought", "whisper", "rounded"].includes(bType) ? "bottom-left" : "none");
+          const tailGeom = getBubbleTailGeometry(tailDir, box.w, box.h);
+
+          if (bType === "speech") {
+            ctx.fillStyle = "#0f172a";
+            ctx.beginPath();
+            ctx.ellipse(box.x + box.w / 2 + 2, box.y + box.h / 2 + 3, box.w / 2, box.h / 2, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = bgColor;
+            ctx.strokeStyle = "#0f172a";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.ellipse(box.x + box.w / 2, box.y + box.h / 2, box.w / 2, box.h / 2, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            if (tailGeom) {
+              const p1 = [box.x + tailGeom.base1[0], box.y + tailGeom.base1[1]];
+              const p2 = [box.x + tailGeom.base2[0], box.y + tailGeom.base2[1]];
+              const tip = [box.x + tailGeom.tip[0], box.y + tailGeom.tip[1]];
+
+              ctx.fillStyle = bgColor;
+              ctx.strokeStyle = "#0f172a";
+              ctx.lineWidth = 2.8;
+              ctx.lineJoin = "round";
+              ctx.beginPath();
+              ctx.moveTo(p1[0], p1[1]);
+              ctx.lineTo(p2[0], p2[1]);
+              ctx.lineTo(tip[0], tip[1]);
+              ctx.closePath();
+              ctx.fill();
+              ctx.stroke();
+
+              ctx.strokeStyle = bgColor;
+              ctx.lineWidth = 4.5;
+              ctx.beginPath();
+              ctx.moveTo(p1[0], p1[1]);
+              ctx.lineTo(p2[0], p2[1]);
+              ctx.stroke();
+            }
+          } else if (bType === "thought") {
+            const r = Math.min(box.w, box.h) / 2;
+            ctx.fillStyle = "#0f172a";
+            drawRoundedRectPath(ctx, box.x + 2, box.y + 3, box.w, box.h, r);
+            ctx.fill();
+
+            ctx.fillStyle = bgColor;
+            ctx.strokeStyle = "#0f172a";
+            ctx.lineWidth = 3;
+            drawRoundedRectPath(ctx, box.x, box.y, box.w, box.h, r);
+            ctx.fill();
+            ctx.stroke();
+
+            if (tailGeom) {
+              ctx.fillStyle = bgColor;
+              ctx.strokeStyle = "#0f172a";
+              ctx.lineWidth = 2.5;
+              tailGeom.dots.forEach(([dx, dy, dr]) => {
+                ctx.beginPath();
+                ctx.arc(box.x + dx, box.y + dy, dr, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+              });
+            }
+          } else if (bType === "shout") {
+            ctx.fillStyle = "#0f172a";
+            drawStarburstPath(ctx, box.x, box.y + 3, box.w, box.h);
+            ctx.fill();
+
+            ctx.fillStyle = bgColor;
+            drawStarburstPath(ctx, box.x, box.y, box.w, box.h);
+            ctx.fill();
+          } else if (bType === "narration") {
+            ctx.fillStyle = "#0f172a";
+            ctx.fillRect(box.x + 3, box.y + 3, box.w, box.h);
+
+            ctx.fillStyle = bgColor;
+            ctx.strokeStyle = "#0f172a";
+            ctx.lineWidth = 3;
+            ctx.fillRect(box.x, box.y, box.w, box.h);
+            ctx.strokeRect(box.x, box.y, box.w, box.h);
+          } else if (bType === "whisper") {
+            ctx.fillStyle = bgColor;
+            ctx.strokeStyle = "#0f172a";
+            ctx.lineWidth = 2.5;
+            ctx.setLineDash([6, 4]);
+            ctx.beginPath();
+            ctx.ellipse(box.x + box.w / 2, box.y + box.h / 2, box.w / 2, box.h / 2, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            if (tailGeom) {
+              const p1 = [box.x + tailGeom.base1[0], box.y + tailGeom.base1[1]];
+              const p2 = [box.x + tailGeom.base2[0], box.y + tailGeom.base2[1]];
+              const tip = [box.x + tailGeom.tip[0], box.y + tailGeom.tip[1]];
+
+              ctx.fillStyle = bgColor;
+              ctx.strokeStyle = "#0f172a";
+              ctx.lineWidth = 2.2;
+              ctx.setLineDash([4, 3]);
+              ctx.beginPath();
+              ctx.moveTo(p1[0], p1[1]);
+              ctx.lineTo(p2[0], p2[1]);
+              ctx.lineTo(tip[0], tip[1]);
+              ctx.closePath();
+              ctx.fill();
+              ctx.stroke();
+              ctx.setLineDash([]);
+
+              ctx.strokeStyle = bgColor;
+              ctx.lineWidth = 4.5;
+              ctx.beginPath();
+              ctx.moveTo(p1[0], p1[1]);
+              ctx.lineTo(p2[0], p2[1]);
+              ctx.stroke();
+            }
+            ctx.setLineDash([]);
+          } else if (bType === "rounded") {
+            ctx.fillStyle = "#0f172a";
+            drawRoundedRectPath(ctx, box.x + 2, box.y + 3, box.w, box.h, 16);
+            ctx.fill();
+
+            ctx.fillStyle = bgColor;
+            ctx.strokeStyle = "#0f172a";
+            ctx.lineWidth = 3;
+            drawRoundedRectPath(ctx, box.x, box.y, box.w, box.h, 16);
+            ctx.fill();
+            ctx.stroke();
+
+            if (tailGeom) {
+              const p1 = [box.x + tailGeom.base1[0], box.y + tailGeom.base1[1]];
+              const p2 = [box.x + tailGeom.base2[0], box.y + tailGeom.base2[1]];
+              const tip = [box.x + tailGeom.tip[0], box.y + tailGeom.tip[1]];
+
+              ctx.fillStyle = bgColor;
+              ctx.strokeStyle = "#0f172a";
+              ctx.lineWidth = 2.8;
+              ctx.lineJoin = "round";
+              ctx.beginPath();
+              ctx.moveTo(p1[0], p1[1]);
+              ctx.lineTo(p2[0], p2[1]);
+              ctx.lineTo(tip[0], tip[1]);
+              ctx.closePath();
+              ctx.fill();
+              ctx.stroke();
+
+              ctx.strokeStyle = bgColor;
+              ctx.lineWidth = 4.5;
+              ctx.beginPath();
+              ctx.moveTo(p1[0], p1[1]);
+              ctx.lineTo(p2[0], p2[1]);
+              ctx.stroke();
+            }
+          } else if (bType === "octagon") {
+            ctx.fillStyle = "#0f172a";
+            drawOctagonPath(ctx, box.x, box.y + 3, box.w, box.h);
+            ctx.fill();
+
+            ctx.fillStyle = bgColor;
+            drawOctagonPath(ctx, box.x, box.y, box.w, box.h);
+            ctx.fill();
+          } else if (bType === "banner") {
+            ctx.fillStyle = "#0f172a";
+            ctx.fillRect(box.x, box.y + 3, box.w, box.h);
+
+            ctx.fillStyle = bgColor;
+            ctx.fillRect(box.x, box.y, box.w, box.h);
+
+            ctx.fillStyle = "#0f172a";
+            ctx.fillRect(box.x, box.y, box.w, 3.5);
+            ctx.fillRect(box.x, box.y + box.h - 3.5, box.w, 3.5);
+            ctx.fillRect(box.x, box.y, 8, box.h);
+            ctx.fillRect(box.x + box.w - 8, box.y, 8, box.h);
+          }
+
+          const fontMap = {
+            "font-comic-neue": `700 ${fontSize}px 'Comic Neue', cursive, sans-serif`,
+            "font-bangers": `700 ${fontSize}px 'Bangers', cursive, sans-serif`,
+            "font-marker": `700 ${fontSize}px 'Permanent Marker', cursive, sans-serif`,
+            "font-luckiest": `700 ${fontSize}px 'Luckiest Guy', cursive, sans-serif`
+          };
+          ctx.font = fontMap[ov.font] || fontMap["font-comic-neue"];
+          ctx.fillStyle = textColor;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+
+          const padX = bType === "shout" ? box.w * 0.18 : 14;
+          const lines = wrapCanvasLines(ctx, ov.text, Math.max(20, box.w - padX * 2));
+          const lineHeight = fontSize * 1.3;
+          const totalTextH = lines.length * lineHeight;
+          const startY = box.y + box.h / 2 - totalTextH / 2 + lineHeight / 2;
+
+          lines.forEach((line, idx) => {
+            ctx.fillText(line, box.x + box.w / 2, startY + idx * lineHeight);
+          });
+        } else {
+          // Efek Suara Onomatope
+          const fontMap = {
+            "font-comic-neue": `700 ${fontSize}px 'Comic Neue', cursive, sans-serif`,
+            "font-bangers": `700 ${fontSize}px 'Bangers', cursive, sans-serif`,
+            "font-marker": `700 ${fontSize}px 'Permanent Marker', cursive, sans-serif`,
+            "font-luckiest": `700 ${fontSize}px 'Luckiest Guy', cursive, sans-serif`
+          };
+          ctx.font = fontMap[ov.font] || fontMap["font-bangers"];
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+
+          const upperText = String(ov.text || "").toUpperCase();
+          const lines = wrapCanvasLines(ctx, upperText, Math.max(20, box.w - 8));
+          const lineHeight = fontSize * 1.05;
+          const totalTextH = lines.length * lineHeight;
+          const startY = box.y + box.h / 2 - totalTextH / 2 + lineHeight / 2;
+
+          lines.forEach((line, idx) => {
+            const cx = box.x + box.w / 2;
+            const cy = startY + idx * lineHeight;
+
+            ctx.fillStyle = "#0f172a";
+            ctx.fillText(line, cx + 4, cy + 4);
+            ctx.lineWidth = 4.5;
+            ctx.strokeStyle = "#0f172a";
+            ctx.lineJoin = "round";
+            ctx.strokeText(line, cx, cy);
+            ctx.fillStyle = textColor;
+            ctx.fillText(line, cx, cy);
+          });
+        }
+
+        ctx.restore();
+      });
+
+      return canvas;
+    }
+
+    async function exportComic(format = "png") {
+      const exportBtn = document.getElementById("exportMenuBtn");
+      const prevSelected = appState.selectedOverlayId;
+      appState.selectedOverlayId = null;
+      renderPageOverlays();
+
+      if (exportBtn) exportBtn.disabled = true;
+      showToast(`Menyiapkan ekspor ${format.toUpperCase()}...`);
+
+      try {
+        const canvas = await renderExactComicCanvas(2.5);
+        const rawTitle = (document.getElementById("comicTitleInput")?.value || "komik-saya")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/(^-|-$)/g, "") || "komik-saya";
+
+        if (format === "pdf") {
+          const { jsPDF } = window.jspdf;
+          const pdf = new jsPDF({
+            orientation: "portrait",
+            unit: "mm",
+            format: "a4"
+          });
+          const imgData = canvas.toDataURL("image/jpeg", 0.95);
+          pdf.addImage(imgData, "JPEG", 0, 0, 210, 297);
+          pdf.save(`${rawTitle}.pdf`);
+          showToast("Halaman komik berhasil diekspor ke PDF A4!", "success");
+        } else if (format === "jpg") {
+          const link = document.createElement("a");
+          link.download = `${rawTitle}.jpg`;
+          link.href = canvas.toDataURL("image/jpeg", 0.95);
+          link.click();
+          showToast("Halaman komik berhasil diekspor ke JPG!", "success");
+        } else {
+          const link = document.createElement("a");
+          link.download = `${rawTitle}.png`;
+          link.href = canvas.toDataURL("image/png");
+          link.click();
+          showToast("Halaman komik berhasil diekspor ke PNG HD!", "success");
+        }
+      } catch (err) {
+        console.error("Gagal ekspor komik:", err);
+        showToast("Terjadi kesalahan saat mengekspor halaman.", "error");
+      } finally {
+        appState.selectedOverlayId = prevSelected;
+        renderPageOverlays();
+        if (exportBtn) exportBtn.disabled = false;
+      }
+    }
+
+    // =========================================================================
+    // EVENT LISTENERS & INISIALISASI APLIKASI
+    // =========================================================================
+    function initEventListeners() {
+      // Toggle Sidebar Kiri & Kanan
+      document.getElementById("toggleLeftSidebarBtn")?.addEventListener("click", () => toggleSidebar("left"));
+      document.getElementById("toggleRightSidebarBtn")?.addEventListener("click", () => toggleSidebar("right"));
+
+      // Penyesuaian Otomatis Skala Kanvas saat Ukuran Layar Berubah
+      window.addEventListener("resize", () => {
+        applyCanvasZoom("fit");
+      });
+
+      // Undo & Redo
+      document.getElementById("undoBtn")?.addEventListener("click", performUndo);
+      document.getElementById("redoBtn")?.addEventListener("click", performRedo);
+      window.addEventListener("keydown", (e) => {
+        if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+          e.preventDefault();
+          if (e.shiftKey) performRedo();
+          else performUndo();
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+          e.preventDefault();
+          performRedo();
+        }
+      });
+
+      // Dropdown Export PNG, JPG, PDF
+      const exportBtn = document.getElementById("exportMenuBtn");
+      const exportMenu = document.getElementById("exportDropdownMenu");
+      exportBtn?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        exportMenu?.classList.toggle("hidden");
+      });
+      document.querySelectorAll(".export-format-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          exportMenu?.classList.add("hidden");
+          exportComic(btn.dataset.exportFormat);
+        });
+      });
+      document.addEventListener("click", () => {
+        exportMenu?.classList.add("hidden");
+      });
+      // Pemutar Video Interaktif (Play / Pause / Stop / Timeline / Tangkap Adegan)
+      const nativeVideo = document.getElementById("sceneVideoPlayer");
+      const timelineSlider = document.getElementById("videoPlayerTimeline");
+      const curTimeText = document.getElementById("videoCurrentTimeText");
+      const durTimeText = document.getElementById("videoDurationTimeText");
+
+      nativeVideo?.addEventListener("loadedmetadata", () => {
+        const dur = Number.isFinite(nativeVideo.duration) ? nativeVideo.duration : 0;
+        appState.youtubeClip.duration = dur;
+        if (timelineSlider) {
+          timelineSlider.max = dur.toFixed(2);
+          timelineSlider.value = "0";
+        }
+        if (curTimeText) curTimeText.textContent = "00:00";
+        if (durTimeText) durTimeText.textContent = formatSecondsLabel(dur);
+      });
+
+      nativeVideo?.addEventListener("timeupdate", () => {
+        if (timelineSlider) timelineSlider.value = nativeVideo.currentTime.toFixed(2);
+        if (curTimeText) curTimeText.textContent = formatSecondsLabel(nativeVideo.currentTime);
+      });
+
+      timelineSlider?.addEventListener("input", () => {
+        if (nativeVideo && nativeVideo.src) {
+          nativeVideo.currentTime = Number(timelineSlider.value);
+          if (curTimeText) curTimeText.textContent = formatSecondsLabel(nativeVideo.currentTime);
+        }
+      });
+
+      document.getElementById("videoPlayBtn")?.addEventListener("click", () => {
+        if (appState.youtubeClip.mode === "native" && nativeVideo?.src) {
+          nativeVideo.play().catch(() => {});
+        } else if (appState.youtubeClip.mode === "youtube") {
+          sendYoutubePlayerCommand("playVideo");
+        }
+      });
+
+      document.getElementById("videoPauseBtn")?.addEventListener("click", () => {
+        if (appState.youtubeClip.mode === "native" && nativeVideo?.src) {
+          nativeVideo.pause();
+        } else if (appState.youtubeClip.mode === "youtube") {
+          sendYoutubePlayerCommand("pauseVideo");
+        }
+      });
+
+      document.getElementById("videoStopBtn")?.addEventListener("click", () => {
+        if (appState.youtubeClip.mode === "native" && nativeVideo?.src) {
+          nativeVideo.pause();
+          nativeVideo.currentTime = 0;
+          if (timelineSlider) timelineSlider.value = "0";
+          if (curTimeText) curTimeText.textContent = "00:00";
+        } else if (appState.youtubeClip.mode === "youtube") {
+          appState.youtubeClip.ytEstimatedTime = 0;
+          sendYoutubePlayerCommand("stopVideo");
+        }
+      });
+
+      document.getElementById("videoRewindBtn")?.addEventListener("click", () => {
+        if (appState.youtubeClip.mode === "native" && nativeVideo?.src) {
+          nativeVideo.currentTime = Math.max(0, (nativeVideo.currentTime || 0) - 5);
+          if (timelineSlider) timelineSlider.value = nativeVideo.currentTime.toFixed(2);
+          if (curTimeText) curTimeText.textContent = formatSecondsLabel(nativeVideo.currentTime);
+        } else if (appState.youtubeClip.mode === "youtube") {
+          appState.youtubeClip.ytEstimatedTime = Math.max(0, (appState.youtubeClip.ytEstimatedTime || 0) - 5);
+          sendYoutubePlayerCommand("seekTo", [appState.youtubeClip.ytEstimatedTime, true]);
+          showToast(`Mundur ke ~${formatSecondsLabel(appState.youtubeClip.ytEstimatedTime)}`);
+        }
+      });
+
+      document.getElementById("videoForwardBtn")?.addEventListener("click", () => {
+        if (appState.youtubeClip.mode === "native" && nativeVideo?.src) {
+          const maxDur = Number.isFinite(nativeVideo.duration) ? nativeVideo.duration : (nativeVideo.currentTime + 5);
+          nativeVideo.currentTime = Math.min(maxDur, (nativeVideo.currentTime || 0) + 5);
+          if (timelineSlider) timelineSlider.value = nativeVideo.currentTime.toFixed(2);
+          if (curTimeText) curTimeText.textContent = formatSecondsLabel(nativeVideo.currentTime);
+        } else if (appState.youtubeClip.mode === "youtube") {
+          appState.youtubeClip.ytEstimatedTime = (appState.youtubeClip.ytEstimatedTime || 0) + 5;
+          sendYoutubePlayerCommand("seekTo", [appState.youtubeClip.ytEstimatedTime, true]);
+          showToast(`Maju ke ~${formatSecondsLabel(appState.youtubeClip.ytEstimatedTime)}`);
+        }
+      });
+
+      document.getElementById("videoSpeedToggleBtn")?.addEventListener("click", () => {
+        const speeds = [1, 1.5, 2, 0.5];
+        const nextIdx = (speeds.indexOf(appState.youtubeClip.playbackRate) + 1) % speeds.length;
+        const nextRate = speeds[nextIdx];
+        appState.youtubeClip.playbackRate = nextRate;
+        const speedLabel = document.getElementById("videoSpeedLabel");
+        if (speedLabel) speedLabel.textContent = `${nextRate}x`;
+
+        if (appState.youtubeClip.mode === "native" && nativeVideo?.src) {
+          nativeVideo.playbackRate = nextRate;
+        } else if (appState.youtubeClip.mode === "youtube") {
+          sendYoutubePlayerCommand("setPlaybackRate", [nextRate]);
+        }
+        showToast(`Kecepatan putar: ${nextRate}x`);
+      });
+
+      document.getElementById("captureCurrentVideoSceneBtn")?.addEventListener("click", () => {
+        if (appState.youtubeClip.mode === "native") {
+          if (nativeVideo && !nativeVideo.paused) {
+            nativeVideo.pause();
+          }
+          try {
+            const frame = captureCurrentFrameFromNativePlayer();
+            if (frame) {
+              appState.youtubeClip.frames.unshift(frame);
+              appState.youtubeClip.selectedFrameUrl = frame.url;
+              renderVideoClipFrames();
+              showToast(`Adegan pada ${frame.timeTag} berhasil ditangkap!`, "success");
+            }
+          } catch (err) {
+            console.error(err);
+            showToast("Server video link ini memblokir tangkapan langsung. Unduh videonya lalu buka lewat '+ File Video'.", "error");
+          }
+        } else if (appState.youtubeClip.mode === "youtube" && appState.youtubeClip.videoId) {
+          sendYoutubePlayerCommand("pauseVideo");
+          const id = appState.youtubeClip.videoId;
+          const ytPool = buildYoutubeScenePool(id);
+          const unadded = ytPool.find(item => !appState.youtubeClip.frames.some(f => f.url === item.url));
+          const picked = unadded || ytPool[appState.youtubeClip.frames.length % ytPool.length];
+          if (!appState.youtubeClip.frames.some(f => f.url === picked.url)) {
+            appState.youtubeClip.frames.unshift(picked);
+          }
+          appState.youtubeClip.selectedFrameUrl = picked.url;
+          renderVideoClipFrames();
+          showToast(`Adegan "${picked.label}" dipilih!`, "success");
+        }
+      });
+
+      document.getElementById("clearCapturedScenesBtn")?.addEventListener("click", () => {
+        appState.youtubeClip.frames = [];
+        appState.youtubeClip.selectedFrameUrl = null;
+        renderVideoClipFrames();
+      });
+
+      document.getElementById("findMoreScenesBtn")?.addEventListener("click", async () => {
+        const btn = document.getElementById("findMoreScenesBtn");
+        const { mode, videoId, videoStreamUrl, platform } = appState.youtubeClip;
+        if (!mode) return;
+
+        if (btn) btn.disabled = true;
+        try {
+          if (mode === "youtube" && videoId) {
+            const altPool = [
+              ...buildYoutubeScenePool(videoId),
+              { label: "Frame Default 1", timeTag: "SD1", url: `https://i.ytimg.com/vi/${videoId}/sd1.jpg` },
+              { label: "Frame Default 2", timeTag: "SD2", url: `https://i.ytimg.com/vi/${videoId}/sd2.jpg` },
+              { label: "Frame Default 3", timeTag: "SD3", url: `https://i.ytimg.com/vi/${videoId}/sd3.jpg` },
+              { label: "Thumb Standar", timeTag: "SD", url: `https://i.ytimg.com/vi/${videoId}/sddefault.jpg` }
+            ];
+            const shuffled = [...altPool].sort(() => Math.random() - 0.5).slice(0, 8);
+            appState.youtubeClip.frames = shuffled;
+            appState.youtubeClip.selectedFrameUrl = shuffled[0]?.url || null;
+            renderVideoClipFrames();
+            showToast("Menampilkan variasi adegan YouTube lainnya!", "success");
+          } else if (mode === "native" && videoStreamUrl) {
+            showToast("Memindai titik adegan baru dari video...");
+            const extracted = await extractAutoScenesFromVideoUrl(videoStreamUrl, 8, true);
+            if (extracted.length) {
+              appState.youtubeClip.frames = extracted;
+              appState.youtubeClip.selectedFrameUrl = extracted[0].url;
+              renderVideoClipFrames();
+              showToast("8 titik adegan baru berhasil ditemukan!", "success");
+            } else {
+              showToast("Gunakan tombol Play/Pause/Mundur/Maju untuk menangkap adegan spesifik.", "info");
+            }
+          } else {
+            showToast(`Untuk ${platform || "tautan ini"}, buka file video melalui '+ File Video' agar bisa mencari adegan lain.`, "info");
+          }
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      });
+
+      const loadVideoFromUrl = async () => {
+        const urlVal = document.getElementById("youtubeUrlInput")?.value || "";
+        const sourceInfo = detectVideoSource(urlVal);
+        if (!sourceInfo) {
+          showToast("Tautan video tidak valid. Masukkan link YouTube, IG, TikTok, MP4, atau unggah file video.", "error");
+          return;
+        }
+
+        const btn = document.getElementById("fetchYoutubeClipBtn");
+        const prevLabel = btn ? btn.textContent : "Muat";
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = "...";
+        }
+
+        try {
+          if (sourceInfo.platform === "YouTube") {
+            const ytScenes = buildYoutubeScenePool(sourceInfo.id);
+            setupInteractiveVideoPlayer({
+              platform: "YouTube",
+              mode: "youtube",
+              youtubeId: sourceInfo.id,
+              title: `YouTube (${sourceInfo.id})`,
+              initialFrames: ytScenes
+            });
+            showToast(`8 pilihan adegan & pemutar YouTube dimuat!`, "success");
+            return;
+          }
+
+          if (sourceInfo.platform === "Video Direct") {
+            setupInteractiveVideoPlayer({
+              platform: "Video Direct",
+              mode: "native",
+              streamUrl: sourceInfo.url,
+              title: "Video Direct",
+              initialFrames: []
+            });
+            const extracted = await extractAutoScenesFromVideoUrl(sourceInfo.url, 8);
+            if (extracted.length) {
+              appState.youtubeClip.frames = extracted;
+              appState.youtubeClip.selectedFrameUrl = extracted[0].url;
+              renderVideoClipFrames();
+            }
+            showToast("Video & pilihan adegan dimuat! Gunakan kontrol Play/Pause/Mundur/Percepat.", "success");
+            return;
+          }
+
+          // Instagram, TikTok, Vimeo, Facebook, X
+          let metaData = null;
+          try {
+            const metaRes = await fetch(`https://api.microlink.io/?url=${encodeURIComponent(sourceInfo.url)}`);
+            if (metaRes.ok) {
+              const metaJson = await metaRes.json();
+              metaData = metaJson?.data || null;
+            }
+          } catch (_) {
+            metaData = null;
+          }
+
+          const d = metaData || {};
+          const posterList = [];
+          if (d.image?.url) posterList.push({ label: "Cover Utama", timeTag: "Poster", url: d.image.url });
+          if (d.logo?.url && d.logo.url !== d.image?.url) posterList.push({ label: "Pratinjau 2", timeTag: "Alt", url: d.logo.url });
+
+          if (d.video?.url) {
+            setupInteractiveVideoPlayer({
+              platform: sourceInfo.platform,
+              mode: "native",
+              streamUrl: d.video.url,
+              title: d.title ? d.title.slice(0, 32) : sourceInfo.platform,
+              initialFrames: posterList
+            });
+            const extracted = await extractAutoScenesFromVideoUrl(d.video.url, 8);
+            if (extracted.length) {
+              appState.youtubeClip.frames = [...extracted, ...posterList];
+              appState.youtubeClip.selectedFrameUrl = extracted[0].url;
+              renderVideoClipFrames();
+            }
+            showToast(`Video ${sourceInfo.platform} & ${appState.youtubeClip.frames.length} adegan siap dipilih!`, "success");
+            return;
+          }
+
+          if (posterList.length) {
+            setupInteractiveVideoPlayer({
+              platform: sourceInfo.platform,
+              mode: "poster",
+              title: d.title ? d.title.slice(0, 32) : sourceInfo.platform,
+              initialFrames: posterList
+            });
+            showToast(`Cover ${sourceInfo.platform} dimuat! Untuk putar & geser adegan penuh, unggah videonya lewat '+ File Video'.`);
+            return;
+          }
+
+          // Fallback halus tanpa error jika platform memblokir scraper metadata
+          setupInteractiveVideoPlayer({
+            platform: sourceInfo.platform,
+            mode: "poster",
+            title: `${sourceInfo.platform} • Pilih '+ File Video' untuk memutar`,
+            initialFrames: [
+              {
+                label: `Buka via + File Video`,
+                timeTag: sourceInfo.platform,
+                url: `https://placehold.co/480x270/1e293b/f8fafc?text=Klik+%2B+File+Video+di+Atas`
+              }
+            ]
+          });
+          showToast(`${sourceInfo.platform} membatasi stream langsung. Klik '+ File Video' untuk memutar & menangkap adegan.`);
+        } catch (_) {
+          showToast("Tidak dapat memuat tautan video. Gunakan tombol '+ File Video' untuk membuka video dari perangkat.", "error");
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = prevLabel;
+          }
+        }
+      };
+
+      document.getElementById("fetchYoutubeClipBtn")?.addEventListener("click", loadVideoFromUrl);
+      document.getElementById("youtubeUrlInput")?.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          loadVideoFromUrl();
+        }
+      });
+
+      // Buka File Video Lokal ke Pemutar Interaktif (Play / Pause / Stop / Mundur / Percepat + Auto Extract)
+      document.getElementById("localVideoFileInput")?.addEventListener("change", async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const blobUrl = URL.createObjectURL(file);
+        setupInteractiveVideoPlayer({
+          platform: "File Lokal",
+          mode: "native",
+          streamUrl: blobUrl,
+          youtubeId: file.name.slice(0, 14),
+          title: file.name.slice(0, 26),
+          initialFrames: []
+        });
+        const extracted = await extractAutoScenesFromVideoUrl(blobUrl, 8);
+        if (extracted.length) {
+          appState.youtubeClip.frames = extracted;
+          appState.youtubeClip.selectedFrameUrl = extracted[0].url;
+          renderVideoClipFrames();
+        }
+        showToast("Video & 8 adegan otomatis dimuat! Gunakan Play/Pause/Mundur/Percepat untuk tangkap momen lain.", "success");
+        e.target.value = "";
+      });
+
+      // Modal Edit Header & Footer
+      const hfModal = document.getElementById("headerFooterModal");
+      document.getElementById("toggleHeaderFooterModalBtn")?.addEventListener("click", () => {
+        hfModal?.classList.remove("hidden");
+        hfModal?.classList.add("flex");
+      });
+      const closeHfModal = () => {
+        hfModal?.classList.add("hidden");
+        hfModal?.classList.remove("flex");
+        recordHistory();
+      };
+      document.getElementById("closeHeaderFooterModalBtn")?.addEventListener("click", closeHfModal);
+      document.getElementById("doneHeaderFooterBtn")?.addEventListener("click", closeHfModal);
+
+      const syncHeaderTitle = (val) => {
+        const display = document.getElementById("comicPageTitleDisplay");
+        const topInput = document.getElementById("comicTitleInput");
+        const modalInput = document.getElementById("modalHeaderTitleInput");
+        if (topInput && topInput.value !== val) topInput.value = val;
+        if (modalInput && modalInput.value !== val) modalInput.value = val;
+        if (display) display.textContent = val || "TANPA JUDUL";
+        recordHistoryDebounced();
+      };
+      document.getElementById("comicTitleInput")?.addEventListener("input", (e) => syncHeaderTitle(e.target.value));
+      document.getElementById("modalHeaderTitleInput")?.addEventListener("input", (e) => syncHeaderTitle(e.target.value));
+
+      document.getElementById("modalHeaderBadgeInput")?.addEventListener("input", (e) => {
+        const badgeDisplay = document.getElementById("comicHeaderBadgeDisplay");
+        if (badgeDisplay) badgeDisplay.textContent = e.target.value || "EDISI KOMIK";
+        recordHistoryDebounced();
+      });
+      document.getElementById("showHeaderToggle")?.addEventListener("change", (e) => {
+        document.getElementById("comicPageHeader")?.classList.toggle("hidden", !e.target.checked);
+        recordHistory();
+      });
+
+      document.getElementById("modalFooterLeftInput")?.addEventListener("input", (e) => {
+        const el = document.getElementById("comicFooterLeftDisplay");
+        if (el) el.textContent = e.target.value;
+        recordHistoryDebounced();
+      });
+      document.getElementById("modalFooterRightInput")?.addEventListener("input", (e) => {
+        const el = document.getElementById("comicFooterRightDisplay");
+        if (el) el.textContent = e.target.value;
+        recordHistoryDebounced();
+      });
+      document.getElementById("showFooterToggle")?.addEventListener("change", (e) => {
+        document.getElementById("comicPageFooter")?.classList.toggle("hidden", !e.target.checked);
+        recordHistory();
+      });
+
+      // Modal Konfirmasi Reset Halaman
+      const resetModal = document.getElementById("resetModal");
+      document.getElementById("resetPageBtn")?.addEventListener("click", () => {
+        resetModal?.classList.remove("hidden");
+        resetModal?.classList.add("flex");
+      });
+      document.getElementById("cancelResetBtn")?.addEventListener("click", () => {
+        resetModal?.classList.add("hidden");
+        resetModal?.classList.remove("flex");
+      });
+      document.getElementById("confirmResetBtn")?.addEventListener("click", () => {
+        appState.panels = Array.from({ length: 6 }, (_, idx) => createEmptyPanel(idx));
+        appState.overlays = [];
+        appState.selectedOverlayId = null;
+        appState.customCorners = {};
+        resetModal?.classList.add("hidden");
+        resetModal?.classList.remove("flex");
+        renderComicGrid();
+        syncInspectorUI();
+        recordHistory();
+        showToast("Halaman komik telah di-reset.");
+      });
+
+      // Mode Atur Sudut Panel Manual
+      document.getElementById("toggleCornerEditBtn")?.addEventListener("click", () => {
+        appState.cornerEditMode = !appState.cornerEditMode;
+        const btn = document.getElementById("toggleCornerEditBtn");
+        const hintBar = document.getElementById("cornerEditHintBar");
+        btn?.classList.toggle("bg-amber-500", appState.cornerEditMode);
+        btn?.classList.toggle("text-white", appState.cornerEditMode);
+        hintBar?.classList.toggle("hidden", !appState.cornerEditMode);
+        renderComicGrid();
+      });
+      document.getElementById("resetCornersBtn")?.addEventListener("click", () => {
+        delete appState.customCorners[appState.layoutId];
+        renderComicGrid();
+        recordHistory();
+        showToast("Sudut panel dikembalikan ke bentuk awal.");
+      });
+
+      // Sidebar Kiri: Tambah Balon Kata, Efek Suara & Generator Gemini AI
+      document.querySelectorAll(".add-bubble-btn").forEach(btn => {
+        btn.addEventListener("click", () => addBubble(btn.dataset.addBubble));
+      });
+      document.querySelectorAll(".add-sfx-btn").forEach(btn => {
+        btn.addEventListener("click", () => addSfx(btn.dataset.sfx, btn.dataset.sfxColor));
+      });
+      document.getElementById("generateBubbleTopicBtn")?.addEventListener("click", () => generateBubblesWithGemini(false));
+      document.getElementById("generateBubblePanelBtn")?.addEventListener("click", () => generateBubblesWithGemini(true));
+      document.getElementById("generateSfxTopicBtn")?.addEventListener("click", () => generateSfxWithGemini(false));
+      document.getElementById("generateSfxPanelBtn")?.addEventListener("click", () => generateSfxWithGemini(true));
+
+      // Panel Kanan: Gaya Visual, Deskripsi Adegan, Salin Antar-Panel & Referensi AI
+      document.getElementById("artStyleSelect")?.addEventListener("change", (e) => {
+        getSelectedPanel().style = e.target.value;
+        recordHistory();
+      });
+
+      const copyPanelDescriptionFrom = (sourceIdx) => {
+        const src = appState.panels[sourceIdx];
+        const target = getSelectedPanel();
+        if (!src || src.index === target.index) return;
+        target.prompt = src.prompt || "";
+        target.style = src.style || "manga";
+        target.promptDetails = { ...(src.promptDetails || {}) };
+        if (src.refImageData) {
+          target.refImageData = { ...src.refImageData };
+        }
+        syncInspectorUI();
+        recordHistory();
+        showToast(`Deskripsi & pengaturan Panel #${sourceIdx + 1} disalin ke Panel #${target.index + 1}.`, "success");
+      };
+      document.getElementById("copyFromPanel1Btn")?.addEventListener("click", () => copyPanelDescriptionFrom(0));
+      document.getElementById("applyCopyFromSelectedBtn")?.addEventListener("click", () => {
+        const idx = Number(document.getElementById("copySourcePanelSelect")?.value || 0);
+        copyPanelDescriptionFrom(idx);
+      });
+
+      document.getElementById("togglePromptBuilderBtn")?.addEventListener("click", () => {
+        document.getElementById("promptBuilderBox")?.classList.toggle("hidden");
+      });
+      document.getElementById("resetPromptBuilderBtn")?.addEventListener("click", () => {
+        const panel = getSelectedPanel();
+        panel.promptDetails = { who: "", pose: "", expression: "", outfit: "", location: "", elements: "", time: "" };
+        syncInspectorUI();
+        buildPromptFromDetails(panel);
+        recordHistory();
+      });
+
+      const pbFieldMap = {
+        pbSubjectWho: "who",
+        pbSubjectPose: "pose",
+        pbSubjectExpression: "expression",
+        pbSubjectOutfit: "outfit",
+        pbSettingLocation: "location",
+        pbSettingElements: "elements",
+        pbSettingTime: "time"
+      };
+      Object.entries(pbFieldMap).forEach(([elId, key]) => {
+        document.getElementById(elId)?.addEventListener("input", (e) => {
+          const panel = getSelectedPanel();
+          if (!panel.promptDetails) panel.promptDetails = {};
+          panel.promptDetails[key] = e.target.value;
+          buildPromptFromDetails(panel);
+          recordHistoryDebounced();
+        });
+      });
+
+      document.getElementById("panelPromptInput")?.addEventListener("input", (e) => {
+        getSelectedPanel().prompt = e.target.value;
+        recordHistoryDebounced();
+      });
+
+      // Paste Gambar Langsung dari Clipboard (Ctrl+V) pada Input Deskripsi Adegan
+      document.getElementById("panelPromptInput")?.addEventListener("paste", (e) => {
+        const items = e.clipboardData?.items;
+        if (!items) return;
+
+        for (let i = 0; i < items.length; i++) {
+          const item = items[i];
+          if (item.type && item.type.startsWith("image/")) {
+            e.preventDefault();
+            const file = item.getAsFile();
+            if (!file) continue;
+
+            const reader = new FileReader();
+            reader.onload = () => {
+              const dataUrl = String(reader.result || "");
+              const [meta, base64] = dataUrl.split(",");
+              const mimeMatch = meta.match(/data:(.*?);base64/);
+              getSelectedPanel().refImageData = {
+                mimeType: mimeMatch ? mimeMatch[1] : (file.type || "image/png"),
+                data: base64,
+                name: `clipboard-${Date.now().toString().slice(-4)}.png`
+              };
+              syncInspectorUI();
+              recordHistory();
+              showToast("Gambar dari clipboard ditempel sebagai Referensi AI!", "success");
+            };
+            reader.readAsDataURL(file);
+            break;
+          }
+        }
+      });
+
+      document.getElementById("refImageInput")?.addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = String(reader.result || "");
+          const [meta, base64] = dataUrl.split(",");
+          const mimeMatch = meta.match(/data:(.*?);base64/);
+          getSelectedPanel().refImageData = {
+            mimeType: mimeMatch ? mimeMatch[1] : (file.type || "image/png"),
+            data: base64,
+            name: file.name
+          };
+          syncInspectorUI();
+          recordHistory();
+          showToast("Gambar referensi AI terpasang.");
+        };
+        reader.readAsDataURL(file);
+        e.target.value = "";
+      });
+
+      document.getElementById("removeRefImageBtn")?.addEventListener("click", () => {
+        getSelectedPanel().refImageData = null;
+        syncInspectorUI();
+        recordHistory();
+      });
+
+      document.getElementById("applyYoutubeToPanelBtn")?.addEventListener("click", async () => {
+        const frameUrl = appState.youtubeClip.selectedFrameUrl;
+        const platformName = appState.youtubeClip.platform || "Video";
+        if (!frameUrl) return;
+        const btn = document.getElementById("applyYoutubeToPanelBtn");
+        if (btn) btn.disabled = true;
+        try {
+          const dataUrl = await fetchImageAsDataUrl(frameUrl);
+          getSelectedPanel().imageUrl = dataUrl;
+          renderComicGrid();
+          recordHistory();
+          showToast(`Adegan ${platformName} berhasil dipasang ke panel!`, "success");
+        } catch (err) {
+          console.error(err);
+          getSelectedPanel().imageUrl = frameUrl;
+          renderComicGrid();
+          recordHistory();
+          showToast(`Adegan ${platformName} terpasang ke panel.`);
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      });
+
+      document.getElementById("useYoutubeAsRefBtn")?.addEventListener("click", async () => {
+        const frameUrl = appState.youtubeClip.selectedFrameUrl;
+        const platformName = (appState.youtubeClip.platform || "video").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+        const videoId = appState.youtubeClip.videoId;
+        if (!frameUrl) return;
+        const btn = document.getElementById("useYoutubeAsRefBtn");
+        if (btn) btn.disabled = true;
+        try {
+          const dataUrl = await fetchImageAsDataUrl(frameUrl);
+          const [meta, base64] = dataUrl.split(",");
+          const mimeMatch = meta.match(/data:(.*?);base64/);
+          getSelectedPanel().refImageData = {
+            mimeType: mimeMatch ? mimeMatch[1] : "image/jpeg",
+            data: base64,
+            name: `${platformName}-${videoId || "clip"}.jpg`
+          };
+          syncInspectorUI();
+          recordHistory();
+          showToast("Klip video dijadikan Referensi AI! Klik 'Buat Gambar AI'.", "success");
+        } catch (err) {
+          console.error(err);
+          showToast("Platform ini membatasi akses langsung untuk AI. Gunakan 'Pasang ke Panel' atau unggah screenshot.", "error");
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      });
+
+      document.getElementById("generateAiBtn")?.addEventListener("click", generatePanelImageAI);
+
+      document.getElementById("uploadLocalImageInput")?.addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          getSelectedPanel().imageUrl = reader.result;
+          renderComicGrid();
+          recordHistory();
+          showToast("Foto berhasil dipasang ke panel.");
+        };
+        reader.readAsDataURL(file);
+        e.target.value = "";
+      });
+
+      document.getElementById("clearPanelImageBtn")?.addEventListener("click", () => {
+        const panel = getSelectedPanel();
+        panel.imageUrl = null;
+        panel.zoom = 100;
+        renderComicGrid();
+        syncInspectorUI();
+        recordHistory();
+      });
+
+      document.getElementById("panelZoomSlider")?.addEventListener("input", (e) => {
+        const val = Number(e.target.value);
+        getSelectedPanel().zoom = val;
+        document.getElementById("panelZoomLabel").textContent = `${val}%`;
+        renderComicGrid();
+        recordHistoryDebounced();
+      });
+
+      // Kontrol Inspektor Balon Kata / Efek Suara Terpilih
+      document.getElementById("overlayTextInput")?.addEventListener("input", (e) => {
+        const ov = getSelectedOverlay();
+        if (!ov) return;
+        ov.text = e.target.value;
+        renderPageOverlays();
+        recordHistoryDebounced();
+      });
+
+      document.querySelectorAll(".btype-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const ov = getSelectedOverlay();
+          if (!ov || ov.kind !== "bubble") return;
+          ov.bubbleType = btn.dataset.btype;
+          if (["speech", "thought", "whisper", "rounded"].includes(ov.bubbleType) && (!ov.tailDirection || ov.tailDirection === "none")) {
+            ov.tailDirection = "bottom-left";
+          }
+          renderPageOverlays();
+          syncInspectorUI();
+          recordHistory();
+        });
+      });
+
+      document.querySelectorAll(".btail-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const ov = getSelectedOverlay();
+          if (!ov || ov.kind !== "bubble") return;
+          ov.tailDirection = btn.dataset.tail;
+          renderPageOverlays();
+          syncInspectorUI();
+          recordHistory();
+        });
+      });
+
+      document.getElementById("overlayFontSelect")?.addEventListener("change", (e) => {
+        const ov = getSelectedOverlay();
+        if (!ov) return;
+        ov.font = e.target.value;
+        renderPageOverlays();
+        recordHistory();
+      });
+
+      document.getElementById("overlayFontSizeSlider")?.addEventListener("input", (e) => {
+        const ov = getSelectedOverlay();
+        if (!ov) return;
+        ov.fontSize = Number(e.target.value);
+        document.getElementById("overlayFontSizeLabel").textContent = `${ov.fontSize}px`;
+        renderPageOverlays();
+        recordHistoryDebounced();
+      });
+
+      document.getElementById("overlayTextColor")?.addEventListener("input", (e) => {
+        const ov = getSelectedOverlay();
+        if (!ov) return;
+        ov.color = e.target.value;
+        document.getElementById("textColorHex").textContent = ov.color.toUpperCase();
+        renderPageOverlays();
+        recordHistoryDebounced();
+      });
+
+      document.getElementById("overlayBgColor")?.addEventListener("input", (e) => {
+        const ov = getSelectedOverlay();
+        if (!ov || ov.kind !== "bubble") return;
+        ov.bgColor = e.target.value;
+        document.getElementById("bgColorHex").textContent = ov.bgColor.toUpperCase();
+        renderPageOverlays();
+        recordHistoryDebounced();
+      });
+
+      document.getElementById("deleteOverlayBtn")?.addEventListener("click", () => {
+        if (!appState.selectedOverlayId) return;
+        appState.overlays = appState.overlays.filter(o => o.id !== appState.selectedOverlayId);
+        appState.selectedOverlayId = null;
+        renderPageOverlays();
+        syncInspectorUI();
+        recordHistory();
+        showToast("Elemen dihapus.");
+      });
+
+      // Klik area kosong kanvas untuk membatalkan seleksi balon kata
+      document.getElementById("comicPageWrapper")?.addEventListener("click", () => {
+        if (appState.selectedOverlayId) {
+          appState.selectedOverlayId = null;
+          renderPageOverlays();
+          syncInspectorUI();
+        }
+      });
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      try {
+        if (window.lucide) lucide.createIcons();
+      } catch (e) {
+        console.warn("Lucide icons gagal dimuat:", e);
+      }
+
+      renderLayoutButtons();
+      renderComicGrid();
+      syncInspectorUI();
+      applyCanvasZoom("fit");
+      initEventListeners();
+      recordHistory();
+    });
+  </script>
+</body>
+</html>
