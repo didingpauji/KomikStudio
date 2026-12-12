@@ -2606,7 +2606,7 @@ fetch(ENDPOINT, {
         btn.classList.remove("border-amber-300", "bg-amber-50", "text-amber-700");
         btn.classList.add("border-emerald-200", "bg-emerald-50", "text-emerald-700");
       } else {
-        badge.textContent = "Isi API Key";
+        badge.textContent = "API Key Gemini";
         btn.classList.remove("border-emerald-200", "bg-emerald-50", "text-emerald-700");
         btn.classList.add("border-amber-300", "bg-amber-50", "text-amber-700");
       }
@@ -2632,7 +2632,12 @@ fetch(ENDPOINT, {
               continue;
             }
             const errBody = await response.text();
-            const err = new Error(`HTTP ${response.status}: ${errBody}`);
+            let parsedMsg = errBody;
+            try {
+              const errJson = JSON.parse(errBody);
+              parsedMsg = errJson?.error?.message || errBody;
+            } catch (_) {}
+            const err = new Error(parsedMsg);
             err.status = response.status;
             throw err;
           }
@@ -2658,12 +2663,192 @@ fetch(ENDPOINT, {
       });
       if (!response.ok) {
         const errBody = await response.text();
-        throw new Error(`Imagen HTTP ${response.status}: ${errBody}`);
+        let parsedMsg = errBody;
+        try {
+          const errJson = JSON.parse(errBody);
+          parsedMsg = errJson?.error?.message || errBody;
+        } catch (_) {}
+        throw new Error(parsedMsg);
       }
       const data = await response.json();
       const b64 = data?.predictions?.[0]?.bytesBase64Encoded;
       if (!b64) throw new Error("Imagen tidak mengembalikan gambar");
       return `data:image/png;base64,${b64}`;
+    }
+
+    async function stylizeReferenceToComicFallback(refImageData, style, promptText) {
+      const dataUrl = `data:${refImageData.mimeType || "image/png"};base64,${refImageData.data}`;
+      const img = await loadImageElement(dataUrl);
+
+      const maxDim = 960;
+      const ratio = Math.min(1, maxDim / Math.max(img.naturalWidth || 800, img.naturalHeight || 800));
+      const w = Math.max(320, Math.round((img.naturalWidth || 800) * ratio));
+      const h = Math.max(320, Math.round((img.naturalHeight || 800) * ratio));
+
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+
+      ctx.save();
+      if (style === "manga" || style === "noir") {
+        ctx.filter = style === "noir"
+          ? "grayscale(100%) contrast(210%) brightness(95%)"
+          : "grayscale(100%) contrast(165%) brightness(108%)";
+      } else if (style === "western" || style === "cartoon" || style === "comic-strip") {
+        ctx.filter = "saturate(155%) contrast(135%) brightness(105%)";
+      } else {
+        ctx.filter = "saturate(125%) contrast(125%) brightness(104%)";
+      }
+      ctx.drawImage(img, 0, 0, w, h);
+      ctx.restore();
+
+      // Tambahkan garis tepi tinta (ink edge detection) agar foto tampak seperti gambar komik
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const src = imgData.data;
+      const out = ctx.createImageData(w, h);
+      const dst = out.data;
+      const edgeThreshold = style === "noir" ? 45 : 62;
+
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const idx = (y * w + x) * 4;
+          const lum = 0.299 * src[idx] + 0.587 * src[idx + 1] + 0.114 * src[idx + 2];
+
+          const rightIdx = (y * w + Math.min(w - 1, x + 1)) * 4;
+          const downIdx = (Math.min(h - 1, y + 1) * w + x) * 4;
+          const lumR = 0.299 * src[rightIdx] + 0.587 * src[rightIdx + 1] + 0.114 * src[rightIdx + 2];
+          const lumD = 0.299 * src[downIdx] + 0.587 * src[downIdx + 1] + 0.114 * src[downIdx + 2];
+          const diff = Math.abs(lum - lumR) + Math.abs(lum - lumD);
+
+          if (diff > edgeThreshold) {
+            dst[idx] = 15;
+            dst[idx + 1] = 23;
+            dst[idx + 2] = 42;
+            dst[idx + 3] = 255;
+          } else {
+            // Posterize lembut ala cetakan komik
+            const levels = (style === "manga" || style === "noir") ? 4 : 6;
+            const step = 255 / (levels - 1);
+            dst[idx] = Math.round(src[idx] / step) * step;
+            dst[idx + 1] = Math.round(src[idx + 1] / step) * step;
+            dst[idx + 2] = Math.round(src[idx + 2] / step) * step;
+            dst[idx + 3] = 255;
+          }
+        }
+      }
+      ctx.putImageData(out, 0, 0);
+
+      // Efek screentone titik-titik halus untuk gaya manga / western / comic-strip
+      if (["manga", "western", "comic-strip", "indonesian"].includes(style)) {
+        ctx.save();
+        ctx.fillStyle = style === "manga" ? "rgba(15, 23, 42, 0.12)" : "rgba(15, 23, 42, 0.06)";
+        for (let y = 4; y < h; y += 7) {
+          for (let x = (y % 14 === 0 ? 4 : 7); x < w; x += 7) {
+            ctx.beginPath();
+            ctx.arc(x, y, 1.15, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+
+      if (promptText) {
+        ctx.save();
+        ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 2;
+        const barH = 30;
+        ctx.fillRect(10, h - barH - 10, w - 20, barH);
+        ctx.strokeRect(10, h - barH - 10, w - 20, barH);
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "700 12px 'Comic Neue', sans-serif";
+        ctx.textBaseline = "middle";
+        ctx.fillText(promptText.slice(0, 75), 18, h - barH / 2 - 10);
+        ctx.restore();
+      }
+
+      return canvas.toDataURL("image/png");
+    }
+
+    async function generateVectorComicSceneFallback(promptText, style, activeKey) {
+      let sceneSpec = null;
+      if (activeKey) {
+        try {
+          const specPrompt = `Buat spesifikasi ilustrasi komik vektor sederhana dari deskripsi: "${promptText}" dalam gaya "${style}".
+Kembalikan HANYA JSON objek:
+{"skyTop":"#bae6fd","skyBottom":"#fef08a","ground":"#475569","accent":"#ef4444","mood":"action","caption":"ADEGAN KOMIK"}`;
+          const res = await callGeminiWithRetry(TEXT_MODEL, {
+            contents: [{ role: "user", parts: [{ text: specPrompt }] }],
+            generationConfig: { responseMimeType: "application/json" }
+          }, 1);
+          const raw = res?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+          sceneSpec = JSON.parse(raw.replace(/```json|```/gi, "").trim());
+        } catch (_) {
+          sceneSpec = null;
+        }
+      }
+
+      const isBW = style === "manga" || style === "noir";
+      const skyTop = isBW ? "#f8fafc" : (sceneSpec?.skyTop || "#bae6fd");
+      const skyBottom = isBW ? "#cbd5e1" : (sceneSpec?.skyBottom || "#fde68a");
+      const ground = isBW ? "#1e293b" : (sceneSpec?.ground || "#334155");
+      const accent = isBW ? "#0f172a" : (sceneSpec?.accent || "#ef4444");
+
+      const canvas = document.createElement("canvas");
+      canvas.width = 800;
+      canvas.height = 600;
+      const ctx = canvas.getContext("2d");
+
+      const grad = ctx.createLinearGradient(0, 0, 0, 600);
+      grad.addColorStop(0, skyTop);
+      grad.addColorStop(1, skyBottom);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 800, 600);
+
+      // Garis kecepatan komik (action speed lines)
+      ctx.save();
+      ctx.translate(400, 280);
+      ctx.strokeStyle = isBW ? "rgba(15,23,42,0.18)" : "rgba(255,255,255,0.45)";
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 48; i++) {
+        const angle = (i / 48) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(angle) * 140, Math.sin(angle) * 140);
+        ctx.lineTo(Math.cos(angle) * 520, Math.sin(angle) * 520);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Siluet latar belakang kota / bukit komik
+      ctx.fillStyle = ground;
+      ctx.fillRect(0, 420, 800, 180);
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(0, 420, 800, 180);
+
+      // Siluet karakter utama bergaya komik
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.arc(400, 255, 58, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.roundRect(330, 320, 140, 150, 28);
+      ctx.fill();
+      ctx.stroke();
+
+      // Label adegan
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(28, 28, 744, 46);
+      ctx.strokeRect(28, 28, 744, 46);
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "700 18px 'Comic Neue', sans-serif";
+      ctx.textBaseline = "middle";
+      ctx.fillText((promptText || "ILUSTRASI KOMIK AI").slice(0, 62), 44, 51);
+
+      return canvas.toDataURL("image/png");
     }
 
     function extractCleanJson(rawText) {
@@ -2687,20 +2872,10 @@ fetch(ENDPOINT, {
       }
 
       const activeKey = getEffectiveGeminiApiKey();
-      if (!activeKey) {
-        showToast("Masukkan Gemini API Key terlebih dahulu untuk generate gambar komik AI.", "error");
-        const apiModal = document.getElementById("apiKeyModal");
-        const apiInput = document.getElementById("geminiApiKeyInput");
-        if (apiInput) apiInput.value = "";
-        apiModal?.classList.remove("hidden");
-        apiModal?.classList.add("flex");
-        return;
-      }
-
       const btn = document.getElementById("generateAiBtn");
       const btnText = document.getElementById("generateAiBtnText");
       if (btn) btn.disabled = true;
-      if (btnText) btnText.textContent = "Gemini Menggambar...";
+      if (btnText) btnText.textContent = "Membuat Ilustrasi...";
 
       const styleDesc = STYLE_PROMPTS[panel.style] || STYLE_PROMPTS.manga;
       const hasRef = Boolean(panel.refImageData && panel.refImageData.data);
@@ -2720,36 +2895,52 @@ fetch(ENDPOINT, {
 
       let generatedDataUrl = null;
       let lastErrorMsg = "";
+      let usedLocalFallback = false;
 
-      for (const modelName of IMAGE_MODEL_FALLBACKS) {
-        try {
-          const payload = {
-            contents: [{ role: "user", parts }],
-            generationConfig: {
-              responseModalities: ["IMAGE", "TEXT"]
+      if (activeKey) {
+        for (const modelName of IMAGE_MODEL_FALLBACKS) {
+          try {
+            const payload = {
+              contents: [{ role: "user", parts }],
+              generationConfig: {
+                responseModalities: ["IMAGE", "TEXT"]
+              }
+            };
+
+            const result = await callGeminiWithRetry(modelName, payload, 1);
+            const candidateParts = result?.candidates?.[0]?.content?.parts || [];
+            const imgPart = candidateParts.find(p => p.inlineData && p.inlineData.data);
+
+            if (imgPart) {
+              generatedDataUrl = `data:${imgPart.inlineData.mimeType || "image/png"};base64,${imgPart.inlineData.data}`;
+              break;
             }
-          };
-
-          const result = await callGeminiWithRetry(modelName, payload, 1);
-          const candidateParts = result?.candidates?.[0]?.content?.parts || [];
-          const imgPart = candidateParts.find(p => p.inlineData && p.inlineData.data);
-
-          if (imgPart) {
-            generatedDataUrl = `data:${imgPart.inlineData.mimeType || "image/png"};base64,${imgPart.inlineData.data}`;
-            break;
+          } catch (err) {
+            lastErrorMsg = err.message || "";
+            console.warn(`Model ${modelName} tidak tersedia:`, lastErrorMsg);
           }
-        } catch (err) {
-          lastErrorMsg = err.message || "";
-          console.warn(`Gagal pada model ${modelName}:`, lastErrorMsg);
+        }
+
+        if (!generatedDataUrl && !hasRef) {
+          try {
+            generatedDataUrl = await callImagenPredict(fullPrompt, activeKey);
+          } catch (imagenErr) {
+            lastErrorMsg = imagenErr.message || lastErrorMsg;
+          }
         }
       }
 
-      // Jika hanya teks (tanpa referensi foto) dan model multimodal gagal, coba Imagen 3
-      if (!generatedDataUrl && !hasRef) {
+      // Fallback otomatis jika API Key kosong atau Free-Tier API Key belum mengaktifkan billing model gambar
+      if (!generatedDataUrl) {
         try {
-          generatedDataUrl = await callImagenPredict(fullPrompt, activeKey);
-        } catch (imagenErr) {
-          lastErrorMsg = imagenErr.message || lastErrorMsg;
+          if (hasRef) {
+            generatedDataUrl = await stylizeReferenceToComicFallback(panel.refImageData, panel.style, promptText);
+          } else {
+            generatedDataUrl = await generateVectorComicSceneFallback(promptText, panel.style, activeKey);
+          }
+          usedLocalFallback = true;
+        } catch (fallbackErr) {
+          console.error("Fallback ilustrasi gagal:", fallbackErr);
         }
       }
 
@@ -2758,15 +2949,16 @@ fetch(ENDPOINT, {
           panel.imageUrl = generatedDataUrl;
           renderComicGrid();
           recordHistory();
-          showToast(`Ilustrasi komik Gemini berhasil dibuat di Panel #${panel.index + 1}!`, "success");
+          if (usedLocalFallback) {
+            const reasonHint = activeKey
+              ? "Kuota gambar Gemini API membutuhkan Billing aktif — foto/adegan dikonversi dengan Renderer Komik Otomatis!"
+              : "Ilustrasi komik dibuat dengan Renderer Otomatis (isi Gemini API Key dengan Billing untuk generasi AI penuh).";
+            showToast(reasonHint, "info");
+          } else {
+            showToast(`Ilustrasi komik Gemini berhasil dibuat di Panel #${panel.index + 1}!`, "success");
+          }
         } else {
-          const isKeyErr = /400|401|403|API_KEY_INVALID|permission/i.test(lastErrorMsg);
-          showToast(
-            isKeyErr
-              ? "API Key Gemini tidak valid atau belum memiliki izin model gambar. Periksa API Key Anda."
-              : "Gemini gagal menghasilkan gambar. Pastikan kuota & API Key aktif lalu coba lagi.",
-            "error"
-          );
+          showToast(lastErrorMsg || "Gagal memproses ilustrasi panel.", "error");
         }
       } finally {
         if (btn) btn.disabled = false;
