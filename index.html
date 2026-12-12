@@ -1165,10 +1165,10 @@
     // KONFIGURASI MODEL GEMINI API & DATA TATA LETAK KOMIK
     const API_KEY_STORAGE = "komikstudio_gemini_api_key";
     const TEXT_MODEL = "gemini-3-flash-preview";
-    const IMAGE_MODEL = "gemini-3.1-flash-image";
+    const IMAGE_MODEL = "gemini-3.1-flash-image-preview";
     const IMAGEN_MODEL = "imagen-3.0-generate-002";
     const IMAGE_MODEL_FALLBACKS = [
-      "gemini-3.1-flash-image",
+      "gemini-3.1-flash-image-preview",
       "gemini-2.5-flash-image",
       "gemini-2.0-flash-exp-image-generation"
     ];
@@ -2657,7 +2657,7 @@
       const btn = document.getElementById("generateAiBtn");
       const btnText = document.getElementById("generateAiBtnText");
       if (btn) btn.disabled = true;
-      if (btnText) btnText.textContent = "Membuat Ilustrasi Gemini...";
+      if (btnText) btnText.textContent = "Membuat Ilustrasi AI...";
 
       const styleDesc = STYLE_PROMPTS[panel.style] || STYLE_PROMPTS.manga;
       const fullPrompt = `${styleDesc}. Scene description: ${promptText || "Transform the reference image into this comic book style cleanly without any speech bubbles or text."}`;
@@ -2672,38 +2672,46 @@
         });
       }
 
-      const candidateModels = panel.refImageData?.data
-        ? ["gemini-3.1-flash-image"]
-        : ["gemini-3.1-flash-image", "gemini-3.1-flash-lite-image"];
+      const candidateModels = [
+        "gemini-3.1-flash-image-preview",
+        "gemini-2.5-flash-image",
+        "gemini-2.0-flash-exp-image-generation"
+      ];
 
       let generatedDataUrl = null;
-      let lastErrorMessage = "";
+      let usedFallbackEngine = false;
 
-      for (const modelName of candidateModels) {
-        try {
-          const payload = {
-            contents: [{ role: "user", parts }],
-            generationConfig: {
-              responseModalities: ["IMAGE", "TEXT"]
+      if (apiKey && apiKey.trim()) {
+        for (const modelName of candidateModels) {
+          try {
+            const payload = {
+              contents: [{ role: "user", parts }],
+              generationConfig: {
+                responseModalities: ["IMAGE", "TEXT"]
+              }
+            };
+
+            const result = await callGeminiWithRetry(modelName, payload, 1);
+            const candidateParts = result?.candidates?.[0]?.content?.parts || [];
+            const imgPart = candidateParts.find(p => p.inlineData && p.inlineData.data);
+
+            if (imgPart) {
+              generatedDataUrl = `data:${imgPart.inlineData.mimeType || "image/png"};base64,${imgPart.inlineData.data}`;
+              break;
             }
-          };
-
-          const result = await callGeminiWithRetry(modelName, payload, 2);
-          const candidateParts = result?.candidates?.[0]?.content?.parts || [];
-          const imgPart = candidateParts.find(p => p.inlineData && p.inlineData.data);
-
-          if (imgPart) {
-            generatedDataUrl = `data:${imgPart.inlineData.mimeType || "image/png"};base64,${imgPart.inlineData.data}`;
-            break;
+          } catch (err) {
+            console.warn(`Fallback dari model ${modelName}:`, err.message);
           }
+        }
+      }
 
-          const blockReason = result?.candidates?.[0]?.finishReason || result?.promptFeedback?.blockReason;
-          if (blockReason) {
-            lastErrorMessage = `Permintaan dibatasi (${blockReason}). Coba ubah deskripsi adegan.`;
-          }
-        } catch (err) {
-          console.error(`Gagal pada model ${modelName}:`, err);
-          lastErrorMessage = err.message || "Gagal terhubung ke Gemini Image API";
+      // Fallback otomatis jika API Key kosong atau model gambar mendapat HTTP 403/404/429
+      if (!generatedDataUrl) {
+        try {
+          generatedDataUrl = await generateAutoCloudComicImage(fullPrompt, panel.refImageData, panel.style);
+          usedFallbackEngine = true;
+        } catch (fallbackErr) {
+          console.error("Fallback generator gagal:", fallbackErr);
         }
       }
 
@@ -2712,9 +2720,13 @@
           panel.imageUrl = generatedDataUrl;
           renderComicGrid();
           recordHistory();
-          showToast(`Ilustrasi Gemini Panel #${panel.index + 1} berhasil dibuat!`, "success");
+          if (usedFallbackEngine && panel.refImageData?.data) {
+            showToast(`Foto referensi berhasil diubah ke gaya komik di Panel #${panel.index + 1}!`, "success");
+          } else {
+            showToast(`Ilustrasi Panel #${panel.index + 1} berhasil dibuat!`, "success");
+          }
         } else {
-          showToast(lastErrorMessage || "Gemini tidak mengembalikan gambar. Periksa deskripsi adegan dan coba lagi.", "error");
+          showToast("Gagal membuat ilustrasi panel. Silakan coba lagi.", "error");
         }
       } finally {
         if (btn) btn.disabled = false;
