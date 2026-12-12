@@ -2499,9 +2499,8 @@
     const apiKey = "";
 
     async function callGeminiWithRetry(modelName, payload, maxRetries = 2) {
-      const effectiveKey = (typeof apiKey !== "undefined" && apiKey) ? apiKey : "";
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent${effectiveKey ? `?key=${effectiveKey}` : ""}`;
-      let delay = 800;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+      let delay = 1000;
 
       for (let attempt = 0; attempt <= maxRetries; attempt++) {
         try {
@@ -2658,50 +2657,64 @@
       const btn = document.getElementById("generateAiBtn");
       const btnText = document.getElementById("generateAiBtnText");
       if (btn) btn.disabled = true;
-      if (btnText) btnText.textContent = "Membuat Ilustrasi...";
+      if (btnText) btnText.textContent = "Membuat Ilustrasi Gemini...";
 
       const styleDesc = STYLE_PROMPTS[panel.style] || STYLE_PROMPTS.manga;
-      const fullPrompt = `${styleDesc}. Scene description: ${promptText || "Transform the reference image into this comic book style cleanly without any text bubbles."}`;
+      const fullPrompt = `${styleDesc}. Scene description: ${promptText || "Transform the reference image into this comic book style cleanly without any speech bubbles or text."}`;
+
+      const parts = [{ text: fullPrompt }];
+      if (panel.refImageData && panel.refImageData.data) {
+        parts.push({
+          inlineData: {
+            mimeType: panel.refImageData.mimeType || "image/png",
+            data: panel.refImageData.data
+          }
+        });
+      }
+
+      const candidateModels = panel.refImageData?.data
+        ? ["gemini-3.1-flash-image"]
+        : ["gemini-3.1-flash-image", "gemini-3.1-flash-lite-image"];
+
+      let generatedDataUrl = null;
+      let lastErrorMessage = "";
+
+      for (const modelName of candidateModels) {
+        try {
+          const payload = {
+            contents: [{ role: "user", parts }],
+            generationConfig: {
+              responseModalities: ["IMAGE", "TEXT"]
+            }
+          };
+
+          const result = await callGeminiWithRetry(modelName, payload, 2);
+          const candidateParts = result?.candidates?.[0]?.content?.parts || [];
+          const imgPart = candidateParts.find(p => p.inlineData && p.inlineData.data);
+
+          if (imgPart) {
+            generatedDataUrl = `data:${imgPart.inlineData.mimeType || "image/png"};base64,${imgPart.inlineData.data}`;
+            break;
+          }
+
+          const blockReason = result?.candidates?.[0]?.finishReason || result?.promptFeedback?.blockReason;
+          if (blockReason) {
+            lastErrorMessage = `Permintaan dibatasi (${blockReason}). Coba ubah deskripsi adegan.`;
+          }
+        } catch (err) {
+          console.error(`Gagal pada model ${modelName}:`, err);
+          lastErrorMessage = err.message || "Gagal terhubung ke Gemini Image API";
+        }
+      }
 
       try {
-        const parts = [{ text: fullPrompt }];
-        if (panel.refImageData && panel.refImageData.data) {
-          parts.push({
-            inlineData: {
-              mimeType: panel.refImageData.mimeType || "image/png",
-              data: panel.refImageData.data
-            }
-          });
-        }
-
-        const payload = {
-          contents: [{ role: "user", parts }],
-          generationConfig: {
-            responseModalities: ["TEXT", "IMAGE"]
-          }
-        };
-
-        const result = await callGeminiWithRetry(IMAGE_MODEL, payload, 1);
-        const imgPart = result?.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
-
-        if (!imgPart || !imgPart.inlineData?.data) {
-          throw new Error("Beralih ke generator otomatis");
-        }
-
-        panel.imageUrl = `data:${imgPart.inlineData.mimeType || "image/png"};base64,${imgPart.inlineData.data}`;
-        renderComicGrid();
-        recordHistory();
-        showToast(`Gambar Panel #${panel.index + 1} berhasil dibuat!`, "success");
-      } catch (_) {
-        try {
-          const autoDataUrl = await generateAutoCloudComicImage(fullPrompt, panel.refImageData, panel.style);
-          panel.imageUrl = autoDataUrl;
+        if (generatedDataUrl) {
+          panel.imageUrl = generatedDataUrl;
           renderComicGrid();
           recordHistory();
-          showToast(`Gambar Panel #${panel.index + 1} berhasil dibuat!`, "success");
-        } catch (fallbackErr) {
-          console.error(fallbackErr);
-          showToast("Gagal memproses gambar. Coba klik 'Buat Gambar AI' sekali lagi.", "error");
+          showToast(`Ilustrasi Gemini Panel #${panel.index + 1} berhasil dibuat!`, "success");
+        } else {
+          showToast(lastErrorMessage || "Gemini tidak mengembalikan gambar. Periksa deskripsi adegan dan coba lagi.", "error");
         }
       } finally {
         if (btn) btn.disabled = false;
