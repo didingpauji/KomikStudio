@@ -220,6 +220,8 @@
           <p class="text-[10px] text-slate-400 hidden sm:block mt-0.5">Studio Komik Presisi A4</p>
         </div>
       </div>
+    </div>
+
     <!-- Tengah: Judul Halaman, Editor Header/Footer & Pengaturan API Key -->
     <div class="flex items-center gap-2">
       <div class="hidden md:flex items-center gap-1.5 bg-slate-100 px-2.5 py-1 rounded-xl border border-slate-200">
@@ -1222,6 +1224,7 @@
   <script>
     // =========================================================================
     // KONFIGURASI MODEL GEMINI API & DATA TATA LETAK KOMIK
+    // =========================================================================
     const API_KEY_STORAGE = "komikstudio_gemini_api_key";
     const TEXT_MODEL = "gemini-3-flash-preview";
     const IMAGE_MODEL = "gemini-3.1-flash-image-preview";
@@ -1256,6 +1259,33 @@ fetch(ENDPOINT, {
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify(payload)
 }).then(res => res.json()).then(console.log);`;
+
+    const LAYOUTS = [
+      {
+        id: "1-full",
+        name: "1 Penuh",
+        rects: [
+          { x: 0.01, y: 0.01, w: 0.98, h: 0.98 }
+        ]
+      },
+      {
+        id: "2-rows",
+        name: "2 Baris",
+        rects: [
+          { x: 0.01, y: 0.01, w: 0.98, h: 0.48 },
+          { x: 0.01, y: 0.51, w: 0.98, h: 0.48 }
+        ]
+      },
+      {
+        id: "2-cols",
+        name: "2 Kolom",
+        rects: [
+          { x: 0.01, y: 0.01, w: 0.48, h: 0.98 },
+          { x: 0.51, y: 0.01, w: 0.48, h: 0.98 }
+        ]
+      },
+      {
+        id: "3-classic",
         name: "3 Klasik",
         rects: [
           { x: 0.01, y: 0.01, w: 0.98, h: 0.48 },
