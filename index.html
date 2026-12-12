@@ -3123,644 +3123,140 @@ Balas HANYA JSON array: [{"text":"BRAK!","color":"#ef4444"},{"text":"WUSH!","col
     // =========================================================================
     // INISIALISASI EVENT LISTENER & APLIKASI SAAT HALAMAN DIMUAT
     // =========================================================================
-    document.addEventListener("DOMContentLoaded", () => {
-      if (window.lucide) lucide.createIcons();
-      updateApiKeyStatusBadge();
-      renderLayoutButtons();
-      renderComicGrid();
-      syncInspectorUI();
-      applyCanvasZoom("fit");
-      recordHistory();
+    // GENERATOR GAMBAR AI MURNI (GEMINI AI + CLOUD AI TANPA FILTER FOTO LOKAL)
+    // =========================================================================
+    async function describeReferenceWithGemini(base64Data, mimeType, key) {
+      if (!key) return "";
+      try {
+        const resJson = await callGeminiWithRetry(
+          TEXT_MODEL,
+          {
+            contents: [{
+              parts: [
+                {
+                  inlineData: {
+                    mimeType: mimeType || "image/png",
+                    data: base64Data
+                  }
+                },
+                {
+                  text: "Describe the exact subjects, ages, clothing, poses, facial expressions, objects, and background setting in this photo in concise English visual detail so an illustrator can redraw the exact same scene as a comic panel."
+                }
+              ]
+            }]
+          },
+          1
+        );
+        return (resJson?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+      } catch (_) {
+        return "";
+      }
+    }
 
-      window.addEventListener("resize", () => {
-        if (appState.canvasZoom === "fit") applyCanvasZoom("fit");
-      });
+    async function generatePanelImageAI() {
+      const panel = getSelectedPanel();
+      const btn = document.getElementById("generateAiBtn");
+      const btnText = document.getElementById("generateAiBtnText");
+      const rawPrompt = (document.getElementById("panelPromptInput")?.value || panel.prompt || "").trim();
+      const styleKey = document.getElementById("artStyleSelect")?.value || panel.style || "manga";
+      const styleDesc = STYLE_PROMPTS[styleKey] || STYLE_PROMPTS.manga;
 
-      // Toggle Sidebar Kiri & Kanan
-      document.getElementById("toggleLeftSidebarBtn")?.addEventListener("click", () => toggleSidebar("left"));
-      document.getElementById("toggleRightSidebarBtn")?.addEventListener("click", () => toggleSidebar("right"));
+      if (!rawPrompt && !panel.refImageData) {
+        showToast("Tulis deskripsi adegan atau lampirkan foto referensi terlebih dahulu.", "error");
+        return;
+      }
 
-      // Kontrol Zoom Kanvas (Fit / 75% / 100%)
-      document.querySelectorAll(".zoom-btn").forEach(btn => {
-        btn.addEventListener("click", () => applyCanvasZoom(btn.dataset.zoom));
-      });
+      if (btn) btn.disabled = true;
+      if (btnText) btnText.textContent = "AI Menggambar...";
 
-      // Undo & Redo
-      document.getElementById("undoBtn")?.addEventListener("click", performUndo);
-      document.getElementById("redoBtn")?.addEventListener("click", performRedo);
-      window.addEventListener("keydown", (e) => {
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) {
-          if (document.activeElement?.tagName !== "INPUT" && document.activeElement?.tagName !== "TEXTAREA") {
-            e.preventDefault();
-            performUndo();
-          }
-        } else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "y" || (e.shiftKey && e.key.toLowerCase() === "z"))) {
-          if (document.activeElement?.tagName !== "INPUT" && document.activeElement?.tagName !== "TEXTAREA") {
-            e.preventDefault();
-            performRedo();
-          }
+      try {
+        const key = getEffectiveGeminiApiKey();
+        let generatedUrl = null;
+        let referenceVisualNote = "";
+
+        // Jika ada gambar referensi, analisis detail visualnya dengan Gemini Vision
+        if (panel.refImageData && panel.refImageData.data && key) {
+          referenceVisualNote = await describeReferenceWithGemini(
+            panel.refImageData.data,
+            panel.refImageData.mimeType,
+            key
+          );
         }
-      });
 
-      // Modal Pengaturan API Key Gemini
-      const apiKeyModal = document.getElementById("apiKeyModal");
-      const apiKeyInput = document.getElementById("geminiApiKeyInput");
-      document.getElementById("openApiKeyModalBtn")?.addEventListener("click", () => {
-        if (apiKeyInput) apiKeyInput.value = getEffectiveGeminiApiKey();
-        apiKeyModal?.classList.remove("hidden");
-        apiKeyModal?.classList.add("flex");
-      });
-      const closeApiModal = () => {
-        apiKeyModal?.classList.add("hidden");
-        apiKeyModal?.classList.remove("flex");
-      };
-      document.getElementById("closeApiKeyModalBtn")?.addEventListener("click", closeApiModal);
-      document.getElementById("cancelApiKeyBtn")?.addEventListener("click", closeApiModal);
-      document.getElementById("saveApiKeyBtn")?.addEventListener("click", () => {
-        const val = (apiKeyInput?.value || "").trim();
-        try {
-          if (val) localStorage.setItem(API_KEY_STORAGE, val);
-          else localStorage.removeItem(API_KEY_STORAGE);
-        } catch (_) {}
-        updateApiKeyStatusBadge();
-        closeApiModal();
-        showToast(val ? "Gemini API Key disimpan!" : "Menggunakan Mode AI Gratis tanpa key.", "success");
-      });
-      document.getElementById("clearApiKeyBtn")?.addEventListener("click", () => {
-        if (apiKeyInput) apiKeyInput.value = "";
-        try {
-          localStorage.removeItem(API_KEY_STORAGE);
-        } catch (_) {}
-        updateApiKeyStatusBadge();
-        closeApiModal();
-        showToast("API Key dihapus. Mode AI Gratis aktif.", "info");
-      });
+        const combinedScene = [rawPrompt, referenceVisualNote].filter(Boolean).join(". ");
+        const fullPrompt = `${styleDesc}. Scene description: ${
+          combinedScene || "Expressive comic panel characters in dynamic storytelling pose"
+        }. Authentic hand-drawn comic illustration, clean lineart, high quality framing, no speech bubbles, no text.`;
 
-      // Modal Header & Footer
-      const hfModal = document.getElementById("headerFooterModal");
-      document.getElementById("toggleHeaderFooterModalBtn")?.addEventListener("click", () => {
-        hfModal?.classList.remove("hidden");
-        hfModal?.classList.add("flex");
-      });
-      const closeHfModal = () => {
-        hfModal?.classList.add("hidden");
-        hfModal?.classList.remove("flex");
-        recordHistory();
-      };
-      document.getElementById("closeHeaderFooterModalBtn")?.addEventListener("click", closeHfModal);
-      document.getElementById("doneHeaderFooterBtn")?.addEventListener("click", closeHfModal);
-
-      document.getElementById("comicTitleInput")?.addEventListener("input", (e) => {
-        const val = e.target.value;
-        const disp = document.getElementById("comicPageTitleDisplay");
-        const modIn = document.getElementById("modalHeaderTitleInput");
-        if (disp) disp.textContent = val || "JUDUL KOMIK";
-        if (modIn) modIn.value = val;
-        recordHistoryDebounced();
-      });
-
-      document.getElementById("modalHeaderTitleInput")?.addEventListener("input", (e) => {
-        const val = e.target.value;
-        const disp = document.getElementById("comicPageTitleDisplay");
-        const topIn = document.getElementById("comicTitleInput");
-        if (disp) disp.textContent = val || "JUDUL KOMIK";
-        if (topIn) topIn.value = val;
-      });
-
-      document.getElementById("modalHeaderBadgeInput")?.addEventListener("input", (e) => {
-        const disp = document.getElementById("comicHeaderBadgeDisplay");
-        if (disp) disp.textContent = e.target.value || "EDISI KOMIK";
-      });
-
-      document.getElementById("modalFooterLeftInput")?.addEventListener("input", (e) => {
-        const disp = document.getElementById("comicFooterLeftDisplay");
-        if (disp) disp.textContent = e.target.value || "";
-      });
-
-      document.getElementById("modalFooterRightInput")?.addEventListener("input", (e) => {
-        const disp = document.getElementById("comicFooterRightDisplay");
-        if (disp) disp.textContent = e.target.value || "";
-      });
-
-      document.getElementById("showHeaderToggle")?.addEventListener("change", (e) => {
-        document.getElementById("comicPageHeader")?.classList.toggle("hidden", !e.target.checked);
-      });
-
-      document.getElementById("showFooterToggle")?.addEventListener("change", (e) => {
-        document.getElementById("comicPageFooter")?.classList.toggle("hidden", !e.target.checked);
-      });
-
-      // Dropdown Export PNG, JPG, PDF
-      const exportBtn = document.getElementById("exportMenuBtn");
-      const exportMenu = document.getElementById("exportDropdownMenu");
-      exportBtn?.addEventListener("click", (e) => {
-        e.stopPropagation();
-        exportMenu?.classList.toggle("hidden");
-      });
-      document.addEventListener("click", () => exportMenu?.classList.add("hidden"));
-      document.querySelectorAll(".export-format-btn").forEach(btn => {
-        btn.addEventListener("click", () => {
-          exportMenu?.classList.add("hidden");
-          exportComicPage(btn.dataset.exportFormat);
-        });
-      });
-
-      // Reset Halaman Komik
-      const resetModal = document.getElementById("resetModal");
-      document.getElementById("resetPageBtn")?.addEventListener("click", () => {
-        resetModal?.classList.remove("hidden");
-        resetModal?.classList.add("flex");
-      });
-      document.getElementById("cancelResetBtn")?.addEventListener("click", () => {
-        resetModal?.classList.add("hidden");
-        resetModal?.classList.remove("flex");
-      });
-      document.getElementById("confirmResetBtn")?.addEventListener("click", () => {
-        appState.panels = Array.from({ length: 6 }, (_, idx) => createEmptyPanel(idx));
-        appState.overlays = [];
-        appState.customCorners = {};
-        appState.selectedOverlayId = null;
-        resetModal?.classList.add("hidden");
-        resetModal?.classList.remove("flex");
-        renderComicGrid();
-        syncInspectorUI();
-        recordHistory();
-        showToast("Halaman komik telah direset.", "info");
-      });
-
-      // Mode Atur Sudut Panel Manual
-      document.getElementById("toggleCornerEditBtn")?.addEventListener("click", () => {
-        appState.cornerEditMode = !appState.cornerEditMode;
-        const btn = document.getElementById("toggleCornerEditBtn");
-        const hint = document.getElementById("cornerEditHintBar");
-        btn?.classList.toggle("bg-amber-500", appState.cornerEditMode);
-        btn?.classList.toggle("text-white", appState.cornerEditMode);
-        hint?.classList.toggle("hidden", !appState.cornerEditMode);
-        renderComicGrid();
-      });
-
-      document.getElementById("resetCornersBtn")?.addEventListener("click", () => {
-        delete appState.customCorners[appState.layoutId];
-        renderComicGrid();
-        recordHistory();
-        showToast("Sudut panel dikembalikan ke bentuk baku.", "info");
-      });
-
-      // Tambah Balon Kata & Efek Suara
-      document.querySelectorAll(".add-bubble-btn").forEach(btn => {
-        btn.addEventListener("click", () => addBubble(btn.dataset.addBubble));
-      });
-
-      document.querySelectorAll(".add-sfx-btn").forEach(btn => {
-        btn.addEventListener("click", () => addSfx(btn.dataset.sfx, btn.dataset.sfxColor));
-      });
-
-      document.getElementById("generateBubbleTopicBtn")?.addEventListener("click", () => {
-        const topic = document.getElementById("bubbleAiTopicInput")?.value || "";
-        generateAiBubbles(topic);
-      });
-      document.getElementById("generateBubblePanelBtn")?.addEventListener("click", () => {
-        generateAiBubbles(getSelectedPanel().prompt);
-      });
-
-      document.getElementById("generateSfxTopicBtn")?.addEventListener("click", () => {
-        const topic = document.getElementById("sfxAiTopicInput")?.value || "";
-        generateAiSfx(topic);
-      });
-      document.getElementById("generateSfxPanelBtn")?.addEventListener("click", () => {
-        generateAiSfx(getSelectedPanel().prompt);
-      });
-
-      // Pengaturan Panel Kanan: Gaya Visual, Deskripsi, Salin Panel & Prompt Builder
-      document.getElementById("artStyleSelect")?.addEventListener("change", (e) => {
-        getSelectedPanel().style = e.target.value;
-        recordHistory();
-      });
-
-      document.getElementById("panelPromptInput")?.addEventListener("input", (e) => {
-        getSelectedPanel().prompt = e.target.value;
-        recordHistoryDebounced();
-      });
-
-      // Paste gambar dari clipboard langsung ke kotak Deskripsi Adegan
-      document.getElementById("panelPromptInput")?.addEventListener("paste", (e) => {
-        const items = e.clipboardData?.items || [];
-        for (const item of items) {
-          if (item.type && item.type.startsWith("image/")) {
-            e.preventDefault();
-            const file = item.getAsFile();
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = () => {
-              const res = String(reader.result || "");
-              const base64 = res.split(",")[1];
-              if (base64) {
-                getSelectedPanel().refImageData = {
-                  data: base64,
-                  mimeType: file.type || "image/png",
-                  name: "clipboard-image.png"
-                };
-                syncInspectorUI();
-                showToast("Gambar dari clipboard dipasang sebagai Referensi AI!", "success");
+        // 1. Coba Gemini Image Generation (Multimodal: Teks + Gambar Referensi)
+        if (key) {
+          for (const modelName of IMAGE_MODEL_FALLBACKS) {
+            try {
+              const parts = [];
+              if (panel.refImageData && panel.refImageData.data) {
+                parts.push({
+                  inlineData: {
+                    mimeType: panel.refImageData.mimeType || "image/png",
+                    data: panel.refImageData.data
+                  }
+                });
+                parts.push({
+                  text: `Redraw and illustrate this scene as an original comic artwork (do NOT return the raw photo, draw it completely in comic art style). ${fullPrompt}`
+                });
+              } else {
+                parts.push({ text: fullPrompt });
               }
-            };
-            reader.readAsDataURL(file);
-            break;
+
+              const resJson = await callGeminiWithRetry(
+                modelName,
+                {
+                  contents: [{ parts }],
+                  generationConfig: {
+                    responseModalities: ["IMAGE", "TEXT"]
+                  }
+                },
+                1
+              );
+
+              const respParts = resJson?.candidates?.[0]?.content?.parts || [];
+              const imgPart = respParts.find(p => p.inlineData && p.inlineData.data);
+              if (imgPart) {
+                generatedUrl = `data:${imgPart.inlineData.mimeType || "image/png"};base64,${imgPart.inlineData.data}`;
+                break;
+              }
+            } catch (_) {}
+          }
+
+          // 2. Fallback ke Imagen 3 jika model Gemini Image belum aktif di akun
+          if (!generatedUrl) {
+            try {
+              generatedUrl = await callImagenPredict(fullPrompt, key);
+            } catch (_) {}
           }
         }
-      });
 
-      document.getElementById("togglePromptBuilderBtn")?.addEventListener("click", () => {
-        document.getElementById("promptBuilderBox")?.classList.toggle("hidden");
-      });
-
-      document.getElementById("resetPromptBuilderBtn")?.addEventListener("click", () => {
-        const panel = getSelectedPanel();
-        panel.promptDetails = { who: "", pose: "", expression: "", outfit: "", location: "", elements: "", time: "" };
-        panel.prompt = "";
-        syncInspectorUI();
-        recordHistory();
-      });
-
-      const pbMap = {
-        pbSubjectWho: "who",
-        pbSubjectPose: "pose",
-        pbSubjectExpression: "expression",
-        pbSubjectOutfit: "outfit",
-        pbSettingLocation: "location",
-        pbSettingElements: "elements",
-        pbSettingTime: "time"
-      };
-      Object.entries(pbMap).forEach(([elId, fieldKey]) => {
-        document.getElementById(elId)?.addEventListener("input", (e) => {
-          const panel = getSelectedPanel();
-          if (!panel.promptDetails) panel.promptDetails = {};
-          panel.promptDetails[fieldKey] = e.target.value;
-          buildPromptFromDetails(panel);
-          recordHistoryDebounced();
-        });
-      });
-
-      const copyFromIndex = (srcIdx) => {
-        const src = appState.panels[srcIdx];
-        const dst = getSelectedPanel();
-        if (!src || src.index === dst.index) return;
-        dst.prompt = src.prompt;
-        dst.style = src.style;
-        dst.promptDetails = { ...(src.promptDetails || {}) };
-        syncInspectorUI();
-        recordHistory();
-        showToast(`Deskripsi disalin dari Panel #${srcIdx + 1}!`, "success");
-      };
-
-      document.getElementById("copyFromPanel1Btn")?.addEventListener("click", () => copyFromIndex(0));
-      document.getElementById("applyCopyFromSelectedBtn")?.addEventListener("click", () => {
-        const idx = parseInt(document.getElementById("copySourcePanelSelect")?.value || "0", 10);
-        copyFromIndex(idx);
-      });
-
-      // Upload Foto Referensi AI
-      document.getElementById("refImageInput")?.addEventListener("change", (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-          const res = String(reader.result || "");
-          const base64 = res.split(",")[1];
-          if (base64) {
-            getSelectedPanel().refImageData = {
-              data: base64,
-              mimeType: file.type || "image/png",
-              name: file.name
-            };
-            syncInspectorUI();
-            showToast("Foto referensi AI siap digunakan!", "success");
-          }
-        };
-        reader.readAsDataURL(file);
-        e.target.value = "";
-      });
-
-      document.getElementById("removeRefImageBtn")?.addEventListener("click", () => {
-        getSelectedPanel().refImageData = null;
-        syncInspectorUI();
-      });
-
-      // =====================================================================
-      // PEMUTAR & PENANGKAP ADEGAN VIDEO
-      // =====================================================================
-      const nativeVideoEl = document.getElementById("sceneVideoPlayer");
-      const timelineEl = document.getElementById("videoPlayerTimeline");
-
-      document.getElementById("localVideoFileInput")?.addEventListener("change", async (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        const blobUrl = URL.createObjectURL(file);
-        showToast("Memuat video & mengekstrak adegan...", "info");
-        const autoFrames = await extractAutoScenesFromVideoUrl(blobUrl, 8, false);
-        setupInteractiveVideoPlayer({
-          platform: "File Lokal",
-          mode: "native",
-          streamUrl: blobUrl,
-          title: file.name,
-          initialFrames: autoFrames
-        });
-        e.target.value = "";
-      });
-
-      document.getElementById("fetchYoutubeClipBtn")?.addEventListener("click", async () => {
-        const urlVal = document.getElementById("youtubeUrlInput")?.value || "";
-        const detected = detectVideoSource(urlVal);
-        if (!detected) {
-          showToast("Masukkan tautan video YouTube atau MP4 yang valid.", "error");
-          return;
+        // 3. Fallback ke Generator Gambar AI Cloud (Flux/Turbo tanpa batas API key)
+        if (!generatedUrl) {
+          const seed = Math.floor(Math.random() * 999999);
+          const encoded = encodeURIComponent(fullPrompt.slice(0, 480));
+          const cloudUrl = `https://image.pollinations.ai/prompt/${encoded}?width=768&height=768&model=flux&seed=${seed}&nologo=true`;
+          generatedUrl = await fetchImageAsDataUrl(cloudUrl);
         }
 
-        if (detected.platform === "YouTube") {
-          const pool = buildYoutubeScenePool(detected.id);
-          setupInteractiveVideoPlayer({
-            platform: "YouTube",
-            mode: "youtube",
-            youtubeId: detected.id,
-            title: `YouTube (${detected.id})`,
-            initialFrames: pool
-          });
-          showToast("Video YouTube dimuat! Pilih adegan di bawah.", "success");
-        } else if (detected.platform === "Video Direct") {
-          showToast("Memuat tautan video...", "info");
-          const frames = await extractAutoScenesFromVideoUrl(detected.url, 8, false);
-          setupInteractiveVideoPlayer({
-            platform: "Video MP4",
-            mode: "native",
-            streamUrl: detected.url,
-            title: "Video Direct",
-            initialFrames: frames
-          });
-        } else {
-          showToast(`Tautan ${detected.platform} membatasi akses stream langsung. Gunakan '+ File Video' untuk memutar & menangkap adegan.`, "info");
-        }
-      });
-
-      nativeVideoEl?.addEventListener("loadedmetadata", () => {
-        if (timelineEl) timelineEl.max = String(nativeVideoEl.duration || 100);
-        const durEl = document.getElementById("videoDurationTimeText");
-        if (durEl) durEl.textContent = formatSecondsLabel(nativeVideoEl.duration);
-      });
-
-      nativeVideoEl?.addEventListener("timeupdate", () => {
-        if (timelineEl) timelineEl.value = String(nativeVideoEl.currentTime || 0);
-        const curEl = document.getElementById("videoCurrentTimeText");
-        if (curEl) curEl.textContent = formatSecondsLabel(nativeVideoEl.currentTime);
-      });
-
-      timelineEl?.addEventListener("input", (e) => {
-        if (nativeVideoEl) nativeVideoEl.currentTime = parseFloat(e.target.value) || 0;
-      });
-
-      document.getElementById("videoPlayBtn")?.addEventListener("click", () => {
-        if (appState.youtubeClip.mode === "native") nativeVideoEl?.play();
-        else if (appState.youtubeClip.mode === "youtube") sendYoutubePlayerCommand("playVideo");
-      });
-
-      document.getElementById("videoPauseBtn")?.addEventListener("click", () => {
-        if (appState.youtubeClip.mode === "native") nativeVideoEl?.pause();
-        else if (appState.youtubeClip.mode === "youtube") sendYoutubePlayerCommand("pauseVideo");
-      });
-
-      document.getElementById("videoStopBtn")?.addEventListener("click", () => {
-        if (appState.youtubeClip.mode === "native" && nativeVideoEl) {
-          nativeVideoEl.pause();
-          nativeVideoEl.currentTime = 0;
-        } else if (appState.youtubeClip.mode === "youtube") {
-          sendYoutubePlayerCommand("stopVideo");
-        }
-      });
-
-      document.getElementById("videoRewindBtn")?.addEventListener("click", () => {
-        if (appState.youtubeClip.mode === "native" && nativeVideoEl) {
-          nativeVideoEl.currentTime = Math.max(0, nativeVideoEl.currentTime - 5);
-        }
-      });
-
-      document.getElementById("videoForwardBtn")?.addEventListener("click", () => {
-        if (appState.youtubeClip.mode === "native" && nativeVideoEl) {
-          nativeVideoEl.currentTime = Math.min(nativeVideoEl.duration || 9999, nativeVideoEl.currentTime + 5);
-        }
-      });
-
-      const speedSteps = [1, 1.5, 2, 0.5];
-      document.getElementById("videoSpeedToggleBtn")?.addEventListener("click", () => {
-        const curIdx = speedSteps.indexOf(appState.youtubeClip.playbackRate);
-        const nextRate = speedSteps[(curIdx + 1) % speedSteps.length];
-        appState.youtubeClip.playbackRate = nextRate;
-        const label = document.getElementById("videoSpeedLabel");
-        if (label) label.textContent = `${nextRate}x`;
-        if (appState.youtubeClip.mode === "native" && nativeVideoEl) {
-          nativeVideoEl.playbackRate = nextRate;
-        } else if (appState.youtubeClip.mode === "youtube") {
-          sendYoutubePlayerCommand("setPlaybackRate", [nextRate]);
-        }
-      });
-
-      document.getElementById("captureCurrentVideoSceneBtn")?.addEventListener("click", () => {
-        if (appState.youtubeClip.mode === "native") {
-          const cap = captureCurrentFrameFromNativePlayer();
-          if (cap) {
-            appState.youtubeClip.frames.unshift(cap);
-            appState.youtubeClip.selectedFrameUrl = cap.url;
-            renderVideoClipFrames();
-            showToast(`Adegan ${cap.timeTag} berhasil ditangkap!`, "success");
-          } else {
-            showToast("Video belum siap untuk ditangkap.", "error");
-          }
-        } else if (appState.youtubeClip.mode === "youtube" && appState.youtubeClip.videoId) {
-          const id = appState.youtubeClip.videoId;
-          const variants = ["hqdefault.jpg", "sddefault.jpg", "1.jpg", "2.jpg", "3.jpg"];
-          const pick = variants[appState.youtubeClip.frames.length % variants.length];
-          const url = `https://i.ytimg.com/vi/${id}/${pick}`;
-          appState.youtubeClip.frames.unshift({ label: "Tangkapan YT", timeTag: "SNAP", url });
-          appState.youtubeClip.selectedFrameUrl = url;
-          renderVideoClipFrames();
-          showToast("Thumbnail adegan YouTube ditambahkan!", "success");
-        }
-      });
-
-      document.getElementById("findMoreScenesBtn")?.addEventListener("click", async () => {
-        if (appState.youtubeClip.mode === "native" && appState.youtubeClip.videoStreamUrl) {
-          showToast("Mencari variasi adegan baru...", "info");
-          const moreFrames = await extractAutoScenesFromVideoUrl(appState.youtubeClip.videoStreamUrl, 8, true);
-          if (moreFrames.length) {
-            appState.youtubeClip.frames = moreFrames;
-            appState.youtubeClip.selectedFrameUrl = moreFrames[0].url;
-            renderVideoClipFrames();
-            showToast("8 adegan baru ditemukan!", "success");
-          }
-        } else if (appState.youtubeClip.mode === "youtube" && appState.youtubeClip.videoId) {
-          const pool = buildYoutubeScenePool(appState.youtubeClip.videoId).sort(() => Math.random() - 0.5);
-          appState.youtubeClip.frames = pool;
-          appState.youtubeClip.selectedFrameUrl = pool[0].url;
-          renderVideoClipFrames();
-          showToast("Urutan adegan YouTube diperbarui!", "info");
-        }
-      });
-
-      document.getElementById("clearCapturedScenesBtn")?.addEventListener("click", () => {
-        appState.youtubeClip.frames = [];
-        appState.youtubeClip.selectedFrameUrl = null;
-        renderVideoClipFrames();
-      });
-
-      document.getElementById("applyYoutubeToPanelBtn")?.addEventListener("click", async () => {
-        const selUrl = appState.youtubeClip.selectedFrameUrl;
-        if (!selUrl) return;
-        try {
-          const dataUrl = await fetchImageAsDataUrl(selUrl);
-          getSelectedPanel().imageUrl = dataUrl;
-        } catch (_) {
-          getSelectedPanel().imageUrl = selUrl;
-        }
+        panel.imageUrl = generatedUrl;
+        panel.prompt = rawPrompt;
+        panel.style = styleKey;
         renderComicGrid();
         recordHistory();
-        showToast("Adegan dipasang ke panel!", "success");
-      });
+        showToast("Ilustrasi AI berhasil dibuat!", "success");
+      } catch (err) {
+        showToast("Gagal membuat ilustrasi AI. Periksa koneksi internet lalu coba lagi.", "error");
+      } finally {
+        if (btn) btn.disabled = false;
+        if (btnText) btnText.textContent = "Buat Gambar AI";
+      }
+    }
 
-      document.getElementById("useYoutubeAsRefBtn")?.addEventListener("click", async () => {
-        const selUrl = appState.youtubeClip.selectedFrameUrl;
-        if (!selUrl) return;
-        try {
-          const dataUrl = await fetchImageAsDataUrl(selUrl);
-          const base64 = dataUrl.split(",")[1];
-          getSelectedPanel().refImageData = {
-            data: base64,
-            mimeType: "image/jpeg",
-            name: "adegan-video.jpg"
-          };
-          syncInspectorUI();
-          showToast("Adegan dijadikan Gambar Referensi AI!", "success");
-        } catch (_) {
-          showToast("Tidak dapat mengonversi frame ini karena pembatasan CORS.", "error");
-        }
-      });
-
-      // Tombol Buat Gambar AI, Unggah Foto Lokal & Hapus Gambar Panel
-      document.getElementById("generateAiBtn")?.addEventListener("click", generatePanelImageAI);
-
-      document.getElementById("uploadLocalImageInput")?.addEventListener("change", (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-          getSelectedPanel().imageUrl = String(reader.result || "");
-          renderComicGrid();
-          recordHistory();
-          showToast("Foto berhasil dipasang ke panel!", "success");
-        };
-        reader.readAsDataURL(file);
-        e.target.value = "";
-      });
-
-      document.getElementById("clearPanelImageBtn")?.addEventListener("click", () => {
-        getSelectedPanel().imageUrl = null;
-        renderComicGrid();
-        recordHistory();
-      });
-
-      document.getElementById("panelZoomSlider")?.addEventListener("input", (e) => {
-        const val = parseInt(e.target.value, 10) || 100;
-        getSelectedPanel().zoom = val;
-        const lbl = document.getElementById("panelZoomLabel");
-        if (lbl) lbl.textContent = `${val}%`;
-        renderComicGrid();
-        recordHistoryDebounced();
-      });
-
-      // Inspektor Elemen Terpilih (Balon Kata / Efek Suara)
-      document.getElementById("deleteOverlayBtn")?.addEventListener("click", () => {
-        if (!appState.selectedOverlayId) return;
-        appState.overlays = appState.overlays.filter(o => o.id !== appState.selectedOverlayId);
-        appState.selectedOverlayId = null;
-        renderPageOverlays();
-        syncInspectorUI();
-        recordHistory();
-      });
-
-      document.getElementById("overlayTextInput")?.addEventListener("input", (e) => {
-        const ov = getSelectedOverlay();
-        if (!ov) return;
-        ov.text = e.target.value;
-        renderPageOverlays();
-        recordHistoryDebounced();
-      });
-
-      document.querySelectorAll(".btype-btn").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const ov = getSelectedOverlay();
-          if (!ov || ov.kind !== "bubble") return;
-          ov.bubbleType = btn.dataset.btype;
-          renderPageOverlays();
-          syncInspectorUI();
-          recordHistory();
-        });
-      });
-
-      document.querySelectorAll(".btail-btn").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const ov = getSelectedOverlay();
-          if (!ov || ov.kind !== "bubble") return;
-          ov.tailDirection = btn.dataset.tail;
-          renderPageOverlays();
-          syncInspectorUI();
-          recordHistory();
-        });
-      });
-
-      document.getElementById("overlayFontSelect")?.addEventListener("change", (e) => {
-        const ov = getSelectedOverlay();
-        if (!ov) return;
-        ov.font = e.target.value;
-        renderPageOverlays();
-        recordHistory();
-      });
-
-      document.getElementById("overlayFontSizeSlider")?.addEventListener("input", (e) => {
-        const ov = getSelectedOverlay();
-        if (!ov) return;
-        ov.fontSize = parseInt(e.target.value, 10) || 14;
-        const lbl = document.getElementById("overlayFontSizeLabel");
-        if (lbl) lbl.textContent = `${ov.fontSize}px`;
-        renderPageOverlays();
-        recordHistoryDebounced();
-      });
-
-      document.getElementById("overlayTextColor")?.addEventListener("input", (e) => {
-        const ov = getSelectedOverlay();
-        if (!ov) return;
-        ov.color = e.target.value;
-        const hex = document.getElementById("textColorHex");
-        if (hex) hex.textContent = ov.color.toUpperCase();
-        renderPageOverlays();
-        recordHistoryDebounced();
-      });
-
-      document.getElementById("overlayBgColor")?.addEventListener("input", (e) => {
-        const ov = getSelectedOverlay();
-        if (!ov) return;
-        ov.bgColor = e.target.value;
-        const hex = document.getElementById("bgColorHex");
-        if (hex) hex.textContent = ov.bgColor.toUpperCase();
-        renderPageOverlays();
-        recordHistoryDebounced();
-      });
-
-      // Klik area kosong pada kertas untuk batal pilih balon kata
-      document.getElementById("comicPageWrapper")?.addEventListener("click", () => {
-        if (appState.selectedOverlayId) {
-          appState.selectedOverlayId = null;
-          renderPageOverlays();
-          syncInspectorUI();
-        }
-      });
-    });
-  </script>
-</body>
-</html>
+    // =========================================================================
+    // GENERATOR BALON KATA & EFEK SUARA AI (GEMINI + FALLBACK OFFLINE PINTAR)
+// ... existing code ... -->
