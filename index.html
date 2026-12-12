@@ -241,16 +241,6 @@
           <span class="hidden xl:inline">Header & Footer</span>
         </button>
       </div>
-
-      <button
-        id="openApiKeyModalBtn"
-        type="button"
-        class="px-2.5 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-semibold transition flex items-center gap-1.5"
-        title="Masukkan Gemini API Key jika dijalankan di GitHub Pages / Google Sites"
-      >
-        <i data-lucide="key-round" class="w-3.5 h-3.5 text-amber-600"></i>
-        <span class="hidden sm:inline" id="apiKeyStatusLabel">API Key</span>
-      </button>
     </div>
 
     <!-- Kanan: Undo, Redo, Reset, Export Multi-Format & Toggle Sidebar Kanan -->
@@ -1170,52 +1160,11 @@
     </div>
   </div>
 
-  <!-- MODAL PENGATURAN GEMINI API KEY (UNTUK GITHUB PAGES / GOOGLE SITES) -->
-  <div id="apiKeyModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border border-slate-200 space-y-4">
-      <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
-        <div class="flex items-center gap-2 text-amber-700">
-          <i data-lucide="key-round" class="w-4 h-4"></i>
-          <h4 class="font-bold text-slate-900 text-sm">Pengaturan Gemini API Key</h4>
-        </div>
-        <button id="closeApiKeyModalBtn" type="button" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
-
-      <p class="text-xs text-slate-600 leading-relaxed">
-        Di dalam pratinjau Gemini, API Key terisi otomatis. Jika aplikasi ini di-hosting di <strong>GitHub Pages</strong> atau <strong>Google Sites</strong>, masukkan Gemini API Key dari <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-indigo-600 underline font-semibold">Google AI Studio</a> agar fitur gambar dan dialog AI tetap berfungsi.
-      </p>
-
-      <div class="space-y-1.5">
-        <label class="block text-[11px] font-semibold text-slate-700">Gemini API Key</label>
-        <input
-          id="customApiKeyInput"
-          type="password"
-          placeholder="Tempel AIzaSy... di sini"
-          class="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-indigo-500 font-mono"
-        />
-        <p class="text-[10px] text-slate-400">Kunci disimpan secara lokal di browser perangkat Anda (localStorage).</p>
-      </div>
-
-      <div class="flex items-center justify-between pt-1">
-        <button id="clearApiKeyBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 transition">
-          Hapus Key
-        </button>
-        <div class="flex gap-2">
-          <button id="cancelApiKeyBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Batal</button>
-          <button id="saveApiKeyBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700">Simpan Key</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <script>
     // =========================================================================
     // KONFIGURASI MODEL GEMINI API & DATA TATA LETAK KOMIK
     // =========================================================================
-    const apiKey = ""; // Otomatis diisi oleh lingkungan runtime Gemini Canvas
-    const API_KEY_STORAGE = "komikstudio_gemini_api_key";
+    const apiKey = ""; // Otomatis diisi oleh lingkungan runtime
     const TEXT_MODEL = "gemini-3-flash-preview";
     const IMAGE_MODEL = "gemini-3.1-flash-image";
     const IMAGE_MODEL_FALLBACKS = [
@@ -1755,25 +1704,6 @@
         reader.onerror = reject;
         reader.readAsDataURL(blob);
       });
-    }
-
-    function getEffectiveApiKey() {
-      const savedKey = (localStorage.getItem(API_KEY_STORAGE) || "").trim();
-      return savedKey || apiKey;
-    }
-
-    function updateApiKeyBadgeUI() {
-      const hasCustomKey = Boolean((localStorage.getItem(API_KEY_STORAGE) || "").trim());
-      const btn = document.getElementById("openApiKeyModalBtn");
-      const label = document.getElementById("apiKeyStatusLabel");
-      if (!btn || !label) return;
-      if (hasCustomKey) {
-        btn.className = "px-2.5 py-1.5 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-semibold transition flex items-center gap-1.5";
-        label.textContent = "API Key ✓";
-      } else {
-        btn.className = "px-2.5 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-semibold transition flex items-center gap-1.5";
-        label.textContent = "API Key";
-      }
     }
 
     function performUndo() {
@@ -2559,8 +2489,7 @@
     // INTEGRASI GEMINI API (GAMBAR AI, BALON KATA AI & EFEK SUARA AI)
     // =========================================================================
     async function callGeminiWithRetry(modelName, payload, maxRetries = 4) {
-      const activeKey = getEffectiveApiKey();
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${activeKey}`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
       let delay = 1000;
 
       for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -2589,6 +2518,213 @@
           await new Promise(r => setTimeout(r, delay));
           delay *= 2;
         }
+      }
+    }
+
+    function extractCleanJson(rawText) {
+      if (!rawText) return null;
+      const fence = String.fromCharCode(96, 96, 96);
+      let cleaned = rawText.replace(new RegExp(fence + "(?:json)?", "gi"), "").trim();
+      const firstBracket = cleaned.indexOf("[");
+      const lastBracket = cleaned.lastIndexOf("]");
+      if (firstBracket !== -1 && lastBracket !== -1) {
+        cleaned = cleaned.slice(firstBracket, lastBracket + 1);
+      }
+      return JSON.parse(cleaned);
+    }
+
+    async function generateAutoCloudComicImage(fullPrompt) {
+      const encoded = encodeURIComponent(fullPrompt.slice(0, 750));
+      const seed = Math.floor(Math.random() * 999999);
+      const fallbackUrl = `https://image.pollinations.ai/prompt/${encoded}?width=768&height=768&nologo=true&seed=${seed}`;
+      return await fetchImageAsDataUrl(fallbackUrl);
+    }
+
+    async function generatePanelImageAI() {
+      const panel = getSelectedPanel();
+      const promptText = (panel.prompt || "").trim();
+      if (!promptText && !panel.refImageData) {
+        showToast("Isi deskripsi adegan atau unggah gambar referensi terlebih dahulu.", "error");
+        return;
+      }
+
+      const btn = document.getElementById("generateAiBtn");
+      const btnText = document.getElementById("generateAiBtnText");
+      if (btn) btn.disabled = true;
+      if (btnText) btnText.textContent = "Membuat Ilustrasi...";
+
+      const styleDesc = STYLE_PROMPTS[panel.style] || STYLE_PROMPTS.manga;
+      const fullPrompt = `${styleDesc}. Scene description: ${promptText || "Transform the reference image into this comic book style cleanly without any text bubbles."}`;
+
+      try {
+        const parts = [{ text: fullPrompt }];
+        if (panel.refImageData && panel.refImageData.data) {
+          parts.push({
+            inlineData: {
+              mimeType: panel.refImageData.mimeType || "image/png",
+              data: panel.refImageData.data
+            }
+          });
+        }
+
+        const payload = {
+          contents: [{ role: "user", parts }],
+          generationConfig: {
+            responseModalities: ["TEXT", "IMAGE"]
+          }
+        };
+
+        const result = await callGeminiWithRetry(IMAGE_MODEL, payload, 2);
+        const imgPart = result?.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+
+        if (!imgPart || !imgPart.inlineData?.data) {
+          throw new Error("Fallback ke generator otomatis");
+        }
+
+        panel.imageUrl = `data:${imgPart.inlineData.mimeType || "image/png"};base64,${imgPart.inlineData.data}`;
+        renderComicGrid();
+        recordHistory();
+        showToast(`Gambar Panel #${panel.index + 1} berhasil dibuat!`, "success");
+      } catch (err) {
+        try {
+          const autoDataUrl = await generateAutoCloudComicImage(fullPrompt);
+          panel.imageUrl = autoDataUrl;
+          renderComicGrid();
+          recordHistory();
+          showToast(`Gambar Panel #${panel.index + 1} berhasil dibuat otomatis!`, "success");
+        } catch (fallbackErr) {
+          console.error(err, fallbackErr);
+          showToast("Koneksi jaringan sibuk. Silakan klik 'Buat Gambar AI' sekali lagi.", "error");
+        }
+      } finally {
+        if (btn) btn.disabled = false;
+        if (btnText) btnText.textContent = "Buat Gambar AI";
+      }
+    }
+
+    function generateLocalFallbackBubbles(contextText) {
+      const shortCtx = (contextText || "kejadian ini").slice(0, 42);
+      return [
+        { type: "speech", label: "Dialog", text: `Lihat! ${shortCtx}... kita harus bergerak cepat!` },
+        { type: "thought", label: "Pikiran", text: `Hmm... apa yang sebenarnya terjadi dengan ${shortCtx}?` },
+        { type: "shout", label: "Teriakan", text: `HATI-HATI!! JANGAN MENDEKAT!!` },
+        { type: "narration", label: "Narasi", text: `Sementara itu, suasana semakin menegangkan...` }
+      ];
+    }
+
+    async function generateBubblesWithGemini(usePanelContext = false) {
+      const panel = getSelectedPanel();
+      const topic = document.getElementById("bubbleAiTopicInput")?.value.trim();
+      const contextText = usePanelContext ? (panel.prompt || "Adegan komik seru") : (topic || panel.prompt || "Percakapan komik");
+
+      const resultsBox = document.getElementById("bubbleAiResults");
+      if (resultsBox) {
+        resultsBox.classList.remove("hidden");
+        resultsBox.innerHTML = `<div class="text-[11px] text-indigo-600 font-medium py-2 text-center animate-pulse">AI merangkai dialog komik...</div>`;
+      }
+
+      let items = [];
+      try {
+        const prompt = `Buatkan 4 ide teks balon kata komik bahasa Indonesia yang natural dan ekspresif berdasarkan konteks: "${contextText}".
+Kembalikan HANYA array JSON berisi 4 objek dengan format:
+[
+  {"type": "speech", "label": "Dialog", "text": "..."},
+  {"type": "thought", "label": "Pikiran", "text": "..."},
+  {"type": "shout", "label": "Teriakan", "text": "..."},
+  {"type": "narration", "label": "Narasi", "text": "..."}
+]`;
+
+        const payload = {
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: "application/json" }
+        };
+
+        const result = await callGeminiWithRetry(TEXT_MODEL, payload, 2);
+        const raw = result?.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
+        items = extractCleanJson(raw);
+      } catch (_) {
+        items = generateLocalFallbackBubbles(contextText);
+      }
+
+      if (!Array.isArray(items) || !items.length) {
+        items = generateLocalFallbackBubbles(contextText);
+      }
+
+      if (resultsBox) {
+        resultsBox.innerHTML = "";
+        items.forEach(item => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "w-full text-left p-2 rounded-xl bg-white hover:bg-indigo-100/70 border border-indigo-200/80 transition block";
+          btn.innerHTML = `
+            <div class="text-[9.5px] font-bold uppercase text-indigo-600">${item.label || item.type}</div>
+            <div class="text-[11px] text-slate-800 font-medium leading-snug mt-0.5">"${item.text}"</div>
+          `;
+          btn.addEventListener("click", () => {
+            addBubble(item.type || "speech", item.text);
+          });
+          resultsBox.appendChild(btn);
+        });
+      }
+    }
+
+    function generateLocalFallbackSfx() {
+      return [
+        { text: "BRAKK!", color: "#ef4444" },
+        { text: "WUUUSH!", color: "#2563eb" },
+        { text: "DUAAR!", color: "#ea580c" },
+        { text: "ZAP!!", color: "#eab308" },
+        { text: "DEG!!", color: "#7c3aed" },
+        { text: "KLIK!", color: "#059669" }
+      ];
+    }
+
+    async function generateSfxWithGemini(usePanelContext = false) {
+      const panel = getSelectedPanel();
+      const topic = document.getElementById("sfxAiTopicInput")?.value.trim();
+      const contextText = usePanelContext ? (panel.prompt || "Aksi komik") : (topic || panel.prompt || "Ledakan dan gerakan cepat");
+
+      const resultsBox = document.getElementById("sfxAiResults");
+      if (resultsBox) {
+        resultsBox.classList.remove("hidden");
+        resultsBox.innerHTML = `<div class="text-[11px] text-amber-700 font-medium py-1.5 w-full text-center animate-pulse">AI membuat efek suara...</div>`;
+      }
+
+      let items = [];
+      try {
+        const prompt = `Buatkan 6 kata efek suara komik (onomatope) singkat & ekspresif dalam bahasa Indonesia/komik untuk aksi: "${contextText}".
+Kembalikan HANYA array JSON berisi 6 objek dengan format:
+[{"text": "BRAKK!", "color": "#ef4444"}, {"text": "WUUUSH!", "color": "#2563eb"}]`;
+
+        const payload = {
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: "application/json" }
+        };
+
+        const result = await callGeminiWithRetry(TEXT_MODEL, payload, 2);
+        const raw = result?.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
+        items = extractCleanJson(raw);
+      } catch (_) {
+        items = generateLocalFallbackSfx();
+      }
+
+      if (!Array.isArray(items) || !items.length) {
+        items = generateLocalFallbackSfx();
+      }
+
+      if (resultsBox) {
+        resultsBox.innerHTML = "";
+        items.forEach(item => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "px-2.5 py-1 rounded-xl bg-white hover:scale-105 border border-amber-300 font-bangers text-sm tracking-wider shadow-2xs transition";
+          btn.style.color = item.color || "#ef4444";
+          btn.textContent = item.text;
+          btn.addEventListener("click", () => {
+            addSfx(item.text, item.color || "#ef4444");
+          });
+          resultsBox.appendChild(btn);
+        });
       }
     }
 
@@ -3773,39 +3909,6 @@ Kembalikan HANYA array JSON berisi 6 objek dengan format:
         showToast("Halaman komik telah di-reset.");
       });
 
-      // Modal Pengaturan Gemini API Key
-      const apiKeyModal = document.getElementById("apiKeyModal");
-      const apiKeyInput = document.getElementById("customApiKeyInput");
-      const closeApiKeyModal = () => {
-        apiKeyModal?.classList.add("hidden");
-        apiKeyModal?.classList.remove("flex");
-      };
-      document.getElementById("openApiKeyModalBtn")?.addEventListener("click", () => {
-        if (apiKeyInput) apiKeyInput.value = localStorage.getItem(API_KEY_STORAGE) || "";
-        apiKeyModal?.classList.remove("hidden");
-        apiKeyModal?.classList.add("flex");
-      });
-      document.getElementById("closeApiKeyModalBtn")?.addEventListener("click", closeApiKeyModal);
-      document.getElementById("cancelApiKeyBtn")?.addEventListener("click", closeApiKeyModal);
-      document.getElementById("saveApiKeyBtn")?.addEventListener("click", () => {
-        const val = (apiKeyInput?.value || "").trim();
-        if (val) {
-          localStorage.setItem(API_KEY_STORAGE, val);
-          showToast("Gemini API Key berhasil disimpan di browser!", "success");
-        } else {
-          localStorage.removeItem(API_KEY_STORAGE);
-          showToast("API Key dikosongkan.");
-        }
-        updateApiKeyBadgeUI();
-        closeApiKeyModal();
-      });
-      document.getElementById("clearApiKeyBtn")?.addEventListener("click", () => {
-        localStorage.removeItem(API_KEY_STORAGE);
-        if (apiKeyInput) apiKeyInput.value = "";
-        updateApiKeyBadgeUI();
-        showToast("API Key dihapus dari browser.");
-      });
-
       // Mode Atur Sudut Panel Manual
       document.getElementById("toggleCornerEditBtn")?.addEventListener("click", () => {
         appState.cornerEditMode = !appState.cornerEditMode;
@@ -4137,7 +4240,6 @@ Kembalikan HANYA array JSON berisi 6 objek dengan format:
       renderLayoutButtons();
       renderComicGrid();
       syncInspectorUI();
-      updateApiKeyBadgeUI();
       applyCanvasZoom("fit");
       initEventListeners();
       recordHistory();
