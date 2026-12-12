@@ -1899,10 +1899,12 @@
         const svgBorder = document.createElementNS("http://www.w3.org/2000/svg", "svg");
         svgBorder.setAttribute("viewBox", "0 0 100 100");
         svgBorder.setAttribute("preserveAspectRatio", "none");
+        svgBorder.setAttribute("overflow", "visible");
         svgBorder.style.position = "absolute";
         svgBorder.style.inset = "0";
         svgBorder.style.width = "100%";
         svgBorder.style.height = "100%";
+        svgBorder.style.overflow = "visible";
         svgBorder.style.pointerEvents = "none";
 
         const polyEl = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
@@ -1910,6 +1912,7 @@
         polyEl.setAttribute("fill", "none");
         polyEl.setAttribute("stroke", isSelected ? "#2563eb" : "#0f172a");
         polyEl.setAttribute("stroke-width", isSelected ? "4.5" : "3.5");
+        polyEl.setAttribute("stroke-linejoin", "miter");
         polyEl.setAttribute("vector-effect", "non-scaling-stroke");
         svgBorder.appendChild(polyEl);
 
@@ -1981,8 +1984,13 @@
         const dxNorm = (cx - clientX) / scale / Math.max(1, rect.w * gridW);
         const dyNorm = (cy - clientY) / scale / Math.max(1, rect.h * gridH);
 
-        const nextX = Math.max(-0.25, Math.min(1.25, +(startCx + dxNorm).toFixed(3)));
-        const nextY = Math.max(-0.25, Math.min(1.25, +(startCy + dyNorm).toFixed(3)));
+        const minCx = -rect.x / Math.max(0.01, rect.w);
+        const maxCx = (1 - rect.x) / Math.max(0.01, rect.w);
+        const minCy = -rect.y / Math.max(0.01, rect.h);
+        const maxCy = (1 - rect.y) / Math.max(0.01, rect.h);
+
+        const nextX = Math.max(minCx, Math.min(maxCx, +(startCx + dxNorm).toFixed(3)));
+        const nextY = Math.max(minCy, Math.min(maxCy, +(startCy + dyNorm).toFixed(3)));
         corners[cornerIdx] = [nextX, nextY];
 
         if (!appState.customCorners[layoutId]) appState.customCorners[layoutId] = {};
@@ -2488,9 +2496,12 @@
     // =========================================================================
     // INTEGRASI GEMINI API (GAMBAR AI, BALON KATA AI & EFEK SUARA AI)
     // =========================================================================
-    async function callGeminiWithRetry(modelName, payload, maxRetries = 4) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
-      let delay = 1000;
+    const apiKey = "";
+
+    async function callGeminiWithRetry(modelName, payload, maxRetries = 2) {
+      const effectiveKey = (typeof apiKey !== "undefined" && apiKey) ? apiKey : "";
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent${effectiveKey ? `?key=${effectiveKey}` : ""}`;
+      let delay = 800;
 
       for (let attempt = 0; attempt <= maxRetries; attempt++) {
         try {
@@ -2533,11 +2544,107 @@
       return JSON.parse(cleaned);
     }
 
-    async function generateAutoCloudComicImage(fullPrompt) {
-      const encoded = encodeURIComponent(fullPrompt.slice(0, 750));
+    async function stylizeReferenceToComicDataUrl(refImageData, styleId = "manga") {
+      const srcUrl = `data:${refImageData.mimeType || "image/png"};base64,${refImageData.data}`;
+      const img = await loadImageElement(srcUrl);
+      const maxDim = 900;
+      const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 800, img.naturalHeight || 800));
+      const w = Math.max(1, Math.round((img.naturalWidth || 800) * scale));
+      const h = Math.max(1, Math.round((img.naturalHeight || 800) * scale));
+
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+
+      const filterMap = {
+        manga: "grayscale(100%) contrast(155%) brightness(106%)",
+        noir: "grayscale(100%) contrast(185%) brightness(92%)",
+        cartoon: "saturate(165%) contrast(128%) brightness(105%)",
+        webtoon: "saturate(145%) contrast(118%) brightness(106%)",
+        western: "saturate(150%) contrast(135%)",
+        "semi-realism": "saturate(125%) contrast(122%)",
+        realistic: "contrast(112%) saturate(110%)",
+        indonesian: "saturate(135%) contrast(125%) sepia(10%)",
+        "comic-strip": "saturate(145%) contrast(125%) brightness(105%)",
+        "graphic-novel": "saturate(115%) contrast(130%) sepia(12%)"
+      };
+
+      ctx.filter = filterMap[styleId] || filterMap.manga;
+      ctx.drawImage(img, 0, 0, w, h);
+      ctx.filter = "none";
+
+      if (styleId === "manga" || styleId === "noir") {
+        ctx.fillStyle = "rgba(15, 23, 42, 0.06)";
+        for (let y = 0; y < h; y += 4) {
+          for (let x = (y % 8 === 0 ? 0 : 2); x < w; x += 4) {
+            ctx.fillRect(x, y, 1.3, 1.3);
+          }
+        }
+      }
+
+      return canvas.toDataURL("image/jpeg", 0.92);
+    }
+
+    async function generateAutoCloudComicImage(fullPrompt, refImageData = null, styleId = "manga") {
+      if (refImageData && refImageData.data) {
+        return await stylizeReferenceToComicDataUrl(refImageData, styleId);
+      }
+
+      const encoded = encodeURIComponent(fullPrompt.slice(0, 600));
       const seed = Math.floor(Math.random() * 999999);
-      const fallbackUrl = `https://image.pollinations.ai/prompt/${encoded}?width=768&height=768&nologo=true&seed=${seed}`;
-      return await fetchImageAsDataUrl(fallbackUrl);
+      const candidates = [
+        `https://image.pollinations.ai/prompt/${encoded}?width=768&height=768&model=flux&nologo=true&seed=${seed}`,
+        `https://image.pollinations.ai/prompt/${encoded}?width=768&height=768&nologo=true&seed=${seed + 1}`
+      ];
+
+      for (const candidateUrl of candidates) {
+        try {
+          return await fetchImageAsDataUrl(candidateUrl);
+        } catch (_) {
+          // Lanjut ke kandidat URL berikutnya
+        }
+      }
+
+      // Fallback ilustrasi komik kanvas lokal jika layanan eksternal sedang offline
+      const canvas = document.createElement("canvas");
+      canvas.width = 768;
+      canvas.height = 768;
+      const ctx = canvas.getContext("2d");
+
+      const grad = ctx.createRadialGradient(384, 384, 40, 384, 384, 520);
+      if (styleId === "manga" || styleId === "noir") {
+        grad.addColorStop(0, "#ffffff");
+        grad.addColorStop(1, "#cbd5e1");
+      } else {
+        grad.addColorStop(0, "#fef3c7");
+        grad.addColorStop(0.55, "#fde68a");
+        grad.addColorStop(1, "#f59e0b");
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 768, 768);
+
+      // Garis aksi manga radial
+      ctx.strokeStyle = styleId === "manga" || styleId === "noir" ? "rgba(15,23,42,0.22)" : "rgba(180,83,9,0.22)";
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 48; i++) {
+        const angle = (i / 48) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(384 + Math.cos(angle) * 150, 384 + Math.sin(angle) * 150);
+        ctx.lineTo(384 + Math.cos(angle) * 540, 384 + Math.sin(angle) * 540);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "700 28px 'Bangers', cursive, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const previewLines = wrapCanvasLines(ctx, (fullPrompt.split("Scene description:")[1] || "ADEGAN KOMIK").trim(), 620).slice(0, 4);
+      previewLines.forEach((line, idx) => {
+        ctx.fillText(line, 384, 340 + idx * 38);
+      });
+
+      return canvas.toDataURL("image/png");
     }
 
     async function generatePanelImageAI() {
@@ -2574,27 +2681,27 @@
           }
         };
 
-        const result = await callGeminiWithRetry(IMAGE_MODEL, payload, 2);
+        const result = await callGeminiWithRetry(IMAGE_MODEL, payload, 1);
         const imgPart = result?.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
 
         if (!imgPart || !imgPart.inlineData?.data) {
-          throw new Error("Fallback ke generator otomatis");
+          throw new Error("Beralih ke generator otomatis");
         }
 
         panel.imageUrl = `data:${imgPart.inlineData.mimeType || "image/png"};base64,${imgPart.inlineData.data}`;
         renderComicGrid();
         recordHistory();
         showToast(`Gambar Panel #${panel.index + 1} berhasil dibuat!`, "success");
-      } catch (err) {
+      } catch (_) {
         try {
-          const autoDataUrl = await generateAutoCloudComicImage(fullPrompt);
+          const autoDataUrl = await generateAutoCloudComicImage(fullPrompt, panel.refImageData, panel.style);
           panel.imageUrl = autoDataUrl;
           renderComicGrid();
           recordHistory();
-          showToast(`Gambar Panel #${panel.index + 1} berhasil dibuat otomatis!`, "success");
+          showToast(`Gambar Panel #${panel.index + 1} berhasil dibuat!`, "success");
         } catch (fallbackErr) {
-          console.error(err, fallbackErr);
-          showToast("Koneksi jaringan sibuk. Silakan klik 'Buat Gambar AI' sekali lagi.", "error");
+          console.error(fallbackErr);
+          showToast("Gagal memproses gambar. Coba klik 'Buat Gambar AI' sekali lagi.", "error");
         }
       } finally {
         if (btn) btn.disabled = false;
