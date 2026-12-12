@@ -241,6 +241,16 @@
           <span class="hidden xl:inline">Header & Footer</span>
         </button>
       </div>
+
+      <button
+        id="openApiKeyModalBtn"
+        type="button"
+        class="px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50/80 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold transition flex items-center gap-1.5"
+        title="Atur Gemini API Key untuk Generate Gambar & Teks AI"
+      >
+        <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+        <span id="apiKeyStatusBadge" class="hidden sm:inline">API Key Gemini</span>
+      </button>
     </div>
 
     <!-- Kanan: Undo, Redo, Reset, Export Multi-Format & Toggle Sidebar Kanan -->
@@ -1156,6 +1166,45 @@
       <div class="flex justify-end gap-2">
         <button id="cancelResetBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Batal</button>
         <button id="confirmResetBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700">Ya, Reset Semua</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PENGATURAN GEMINI API KEY -->
+  <div id="apiKeyModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+        <div class="flex items-center gap-2 text-indigo-700">
+          <i data-lucide="key-round" class="w-4 h-4"></i>
+          <h4 class="font-bold text-slate-900 text-sm">Konfigurasi Gemini API Key</h4>
+        </div>
+        <button id="closeApiKeyModalBtn" type="button" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <p class="text-xs text-slate-600 leading-relaxed">
+        Masukkan <strong>Gemini API Key</strong> dari Google AI Studio agar fitur <strong>Buat Gambar AI</strong> mengubah foto referensi dan deskripsi Anda menjadi ilustrasi komik asli menggunakan model Gemini.
+      </p>
+
+      <div class="space-y-1.5">
+        <label class="block text-[11px] font-semibold text-slate-700">Gemini API Key</label>
+        <input
+          id="geminiApiKeyInput"
+          type="password"
+          placeholder="AIzaSy..."
+          class="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 font-mono focus:outline-none focus:border-indigo-500"
+        />
+      </div>
+
+      <div class="flex items-center justify-between pt-1">
+        <button id="clearApiKeyBtn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50">
+          Hapus Key
+        </button>
+        <div class="flex gap-2">
+          <button id="cancelApiKeyBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Batal</button>
+          <button id="saveApiKeyBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700">Simpan API Key</button>
+        </div>
       </div>
     </div>
   </div>
@@ -2498,8 +2547,34 @@
     // =========================================================================
     const apiKey = "";
 
+    function getEffectiveGeminiApiKey() {
+      if (typeof apiKey === "string" && apiKey.trim()) return apiKey.trim();
+      try {
+        return (localStorage.getItem(API_KEY_STORAGE) || "").trim();
+      } catch (_) {
+        return "";
+      }
+    }
+
+    function updateApiKeyStatusBadge() {
+      const badge = document.getElementById("apiKeyStatusBadge");
+      const btn = document.getElementById("openApiKeyModalBtn");
+      const key = getEffectiveGeminiApiKey();
+      if (!badge || !btn) return;
+      if (key) {
+        badge.textContent = "Gemini Aktif";
+        btn.classList.remove("border-amber-300", "bg-amber-50", "text-amber-700");
+        btn.classList.add("border-emerald-200", "bg-emerald-50", "text-emerald-700");
+      } else {
+        badge.textContent = "Isi API Key";
+        btn.classList.remove("border-emerald-200", "bg-emerald-50", "text-emerald-700");
+        btn.classList.add("border-amber-300", "bg-amber-50", "text-amber-700");
+      }
+    }
+
     async function callGeminiWithRetry(modelName, payload, maxRetries = 2) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+      const activeKey = getEffectiveGeminiApiKey();
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(activeKey)}`;
       let delay = 1000;
 
       for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -2531,6 +2606,26 @@
       }
     }
 
+    async function callImagenPredict(fullPrompt, activeKey) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${IMAGEN_MODEL}:predict?key=${encodeURIComponent(activeKey)}`;
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          instances: [{ prompt: fullPrompt }],
+          parameters: { sampleCount: 1 }
+        })
+      });
+      if (!response.ok) {
+        const errBody = await response.text();
+        throw new Error(`Imagen HTTP ${response.status}: ${errBody}`);
+      }
+      const data = await response.json();
+      const b64 = data?.predictions?.[0]?.bytesBase64Encoded;
+      if (!b64) throw new Error("Imagen tidak mengembalikan gambar");
+      return `data:image/png;base64,${b64}`;
+    }
+
     function extractCleanJson(rawText) {
       if (!rawText) return null;
       const fence = String.fromCharCode(96, 96, 96);
@@ -2543,109 +2638,6 @@
       return JSON.parse(cleaned);
     }
 
-    async function stylizeReferenceToComicDataUrl(refImageData, styleId = "manga") {
-      const srcUrl = `data:${refImageData.mimeType || "image/png"};base64,${refImageData.data}`;
-      const img = await loadImageElement(srcUrl);
-      const maxDim = 900;
-      const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 800, img.naturalHeight || 800));
-      const w = Math.max(1, Math.round((img.naturalWidth || 800) * scale));
-      const h = Math.max(1, Math.round((img.naturalHeight || 800) * scale));
-
-      const canvas = document.createElement("canvas");
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext("2d");
-
-      const filterMap = {
-        manga: "grayscale(100%) contrast(155%) brightness(106%)",
-        noir: "grayscale(100%) contrast(185%) brightness(92%)",
-        cartoon: "saturate(165%) contrast(128%) brightness(105%)",
-        webtoon: "saturate(145%) contrast(118%) brightness(106%)",
-        western: "saturate(150%) contrast(135%)",
-        "semi-realism": "saturate(125%) contrast(122%)",
-        realistic: "contrast(112%) saturate(110%)",
-        indonesian: "saturate(135%) contrast(125%) sepia(10%)",
-        "comic-strip": "saturate(145%) contrast(125%) brightness(105%)",
-        "graphic-novel": "saturate(115%) contrast(130%) sepia(12%)"
-      };
-
-      ctx.filter = filterMap[styleId] || filterMap.manga;
-      ctx.drawImage(img, 0, 0, w, h);
-      ctx.filter = "none";
-
-      if (styleId === "manga" || styleId === "noir") {
-        ctx.fillStyle = "rgba(15, 23, 42, 0.06)";
-        for (let y = 0; y < h; y += 4) {
-          for (let x = (y % 8 === 0 ? 0 : 2); x < w; x += 4) {
-            ctx.fillRect(x, y, 1.3, 1.3);
-          }
-        }
-      }
-
-      return canvas.toDataURL("image/jpeg", 0.92);
-    }
-
-    async function generateAutoCloudComicImage(fullPrompt, refImageData = null, styleId = "manga") {
-      if (refImageData && refImageData.data) {
-        return await stylizeReferenceToComicDataUrl(refImageData, styleId);
-      }
-
-      const encoded = encodeURIComponent(fullPrompt.slice(0, 600));
-      const seed = Math.floor(Math.random() * 999999);
-      const candidates = [
-        `https://image.pollinations.ai/prompt/${encoded}?width=768&height=768&model=flux&nologo=true&seed=${seed}`,
-        `https://image.pollinations.ai/prompt/${encoded}?width=768&height=768&nologo=true&seed=${seed + 1}`
-      ];
-
-      for (const candidateUrl of candidates) {
-        try {
-          return await fetchImageAsDataUrl(candidateUrl);
-        } catch (_) {
-          // Lanjut ke kandidat URL berikutnya
-        }
-      }
-
-      // Fallback ilustrasi komik kanvas lokal jika layanan eksternal sedang offline
-      const canvas = document.createElement("canvas");
-      canvas.width = 768;
-      canvas.height = 768;
-      const ctx = canvas.getContext("2d");
-
-      const grad = ctx.createRadialGradient(384, 384, 40, 384, 384, 520);
-      if (styleId === "manga" || styleId === "noir") {
-        grad.addColorStop(0, "#ffffff");
-        grad.addColorStop(1, "#cbd5e1");
-      } else {
-        grad.addColorStop(0, "#fef3c7");
-        grad.addColorStop(0.55, "#fde68a");
-        grad.addColorStop(1, "#f59e0b");
-      }
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 768, 768);
-
-      // Garis aksi manga radial
-      ctx.strokeStyle = styleId === "manga" || styleId === "noir" ? "rgba(15,23,42,0.22)" : "rgba(180,83,9,0.22)";
-      ctx.lineWidth = 3;
-      for (let i = 0; i < 48; i++) {
-        const angle = (i / 48) * Math.PI * 2;
-        ctx.beginPath();
-        ctx.moveTo(384 + Math.cos(angle) * 150, 384 + Math.sin(angle) * 150);
-        ctx.lineTo(384 + Math.cos(angle) * 540, 384 + Math.sin(angle) * 540);
-        ctx.stroke();
-      }
-
-      ctx.fillStyle = "#0f172a";
-      ctx.font = "700 28px 'Bangers', cursive, sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      const previewLines = wrapCanvasLines(ctx, (fullPrompt.split("Scene description:")[1] || "ADEGAN KOMIK").trim(), 620).slice(0, 4);
-      previewLines.forEach((line, idx) => {
-        ctx.fillText(line, 384, 340 + idx * 38);
-      });
-
-      return canvas.toDataURL("image/png");
-    }
-
     async function generatePanelImageAI() {
       const panel = getSelectedPanel();
       const promptText = (panel.prompt || "").trim();
@@ -2654,16 +2646,30 @@
         return;
       }
 
+      const activeKey = getEffectiveGeminiApiKey();
+      if (!activeKey) {
+        showToast("Masukkan Gemini API Key terlebih dahulu untuk generate gambar komik AI.", "error");
+        const apiModal = document.getElementById("apiKeyModal");
+        const apiInput = document.getElementById("geminiApiKeyInput");
+        if (apiInput) apiInput.value = "";
+        apiModal?.classList.remove("hidden");
+        apiModal?.classList.add("flex");
+        return;
+      }
+
       const btn = document.getElementById("generateAiBtn");
       const btnText = document.getElementById("generateAiBtnText");
       if (btn) btn.disabled = true;
-      if (btnText) btnText.textContent = "Membuat Ilustrasi AI...";
+      if (btnText) btnText.textContent = "Gemini Menggambar...";
 
       const styleDesc = STYLE_PROMPTS[panel.style] || STYLE_PROMPTS.manga;
-      const fullPrompt = `${styleDesc}. Scene description: ${promptText || "Transform the reference image into this comic book style cleanly without any speech bubbles or text."}`;
+      const hasRef = Boolean(panel.refImageData && panel.refImageData.data);
+      const fullPrompt = hasRef
+        ? `Redraw and transform the characters, poses, composition, and setting from the attached reference photo into an authentic hand-drawn comic book illustration. Art style: ${styleDesc}. ${promptText ? `Additional scene direction: ${promptText}.` : ""} Do NOT simply apply a photo filter; fully illustrate the subjects with clean comic ink lineart, stylized facial features, and comic shading. No speech bubbles, no text.`
+        : `${styleDesc}. Scene description: ${promptText}`;
 
       const parts = [{ text: fullPrompt }];
-      if (panel.refImageData && panel.refImageData.data) {
+      if (hasRef) {
         parts.push({
           inlineData: {
             mimeType: panel.refImageData.mimeType || "image/png",
@@ -2672,46 +2678,38 @@
         });
       }
 
-      const candidateModels = [
-        "gemini-3.1-flash-image-preview",
-        "gemini-2.5-flash-image",
-        "gemini-2.0-flash-exp-image-generation"
-      ];
-
       let generatedDataUrl = null;
-      let usedFallbackEngine = false;
+      let lastErrorMsg = "";
 
-      if (apiKey && apiKey.trim()) {
-        for (const modelName of candidateModels) {
-          try {
-            const payload = {
-              contents: [{ role: "user", parts }],
-              generationConfig: {
-                responseModalities: ["IMAGE", "TEXT"]
-              }
-            };
-
-            const result = await callGeminiWithRetry(modelName, payload, 1);
-            const candidateParts = result?.candidates?.[0]?.content?.parts || [];
-            const imgPart = candidateParts.find(p => p.inlineData && p.inlineData.data);
-
-            if (imgPart) {
-              generatedDataUrl = `data:${imgPart.inlineData.mimeType || "image/png"};base64,${imgPart.inlineData.data}`;
-              break;
+      for (const modelName of IMAGE_MODEL_FALLBACKS) {
+        try {
+          const payload = {
+            contents: [{ role: "user", parts }],
+            generationConfig: {
+              responseModalities: ["IMAGE", "TEXT"]
             }
-          } catch (err) {
-            console.warn(`Fallback dari model ${modelName}:`, err.message);
+          };
+
+          const result = await callGeminiWithRetry(modelName, payload, 1);
+          const candidateParts = result?.candidates?.[0]?.content?.parts || [];
+          const imgPart = candidateParts.find(p => p.inlineData && p.inlineData.data);
+
+          if (imgPart) {
+            generatedDataUrl = `data:${imgPart.inlineData.mimeType || "image/png"};base64,${imgPart.inlineData.data}`;
+            break;
           }
+        } catch (err) {
+          lastErrorMsg = err.message || "";
+          console.warn(`Gagal pada model ${modelName}:`, lastErrorMsg);
         }
       }
 
-      // Fallback otomatis jika API Key kosong atau model gambar mendapat HTTP 403/404/429
-      if (!generatedDataUrl) {
+      // Jika hanya teks (tanpa referensi foto) dan model multimodal gagal, coba Imagen 3
+      if (!generatedDataUrl && !hasRef) {
         try {
-          generatedDataUrl = await generateAutoCloudComicImage(fullPrompt, panel.refImageData, panel.style);
-          usedFallbackEngine = true;
-        } catch (fallbackErr) {
-          console.error("Fallback generator gagal:", fallbackErr);
+          generatedDataUrl = await callImagenPredict(fullPrompt, activeKey);
+        } catch (imagenErr) {
+          lastErrorMsg = imagenErr.message || lastErrorMsg;
         }
       }
 
@@ -2720,13 +2718,15 @@
           panel.imageUrl = generatedDataUrl;
           renderComicGrid();
           recordHistory();
-          if (usedFallbackEngine && panel.refImageData?.data) {
-            showToast(`Foto referensi berhasil diubah ke gaya komik di Panel #${panel.index + 1}!`, "success");
-          } else {
-            showToast(`Ilustrasi Panel #${panel.index + 1} berhasil dibuat!`, "success");
-          }
+          showToast(`Ilustrasi komik Gemini berhasil dibuat di Panel #${panel.index + 1}!`, "success");
         } else {
-          showToast("Gagal membuat ilustrasi panel. Silakan coba lagi.", "error");
+          const isKeyErr = /400|401|403|API_KEY_INVALID|permission/i.test(lastErrorMsg);
+          showToast(
+            isKeyErr
+              ? "API Key Gemini tidak valid atau belum memiliki izin model gambar. Periksa API Key Anda."
+              : "Gemini gagal menghasilkan gambar. Pastikan kuota & API Key aktif lalu coba lagi.",
+            "error"
+          );
         }
       } finally {
         if (btn) btn.disabled = false;
@@ -3834,6 +3834,43 @@ Kembalikan HANYA array JSON berisi 6 objek dengan format:
         showToast("Halaman komik telah di-reset.");
       });
 
+      // Modal Pengaturan Gemini API Key
+      const apiKeyModal = document.getElementById("apiKeyModal");
+      const apiKeyInput = document.getElementById("geminiApiKeyInput");
+      const closeApiKeyModal = () => {
+        apiKeyModal?.classList.add("hidden");
+        apiKeyModal?.classList.remove("flex");
+      };
+      document.getElementById("openApiKeyModalBtn")?.addEventListener("click", () => {
+        if (apiKeyInput) apiKeyInput.value = getEffectiveGeminiApiKey();
+        apiKeyModal?.classList.remove("hidden");
+        apiKeyModal?.classList.add("flex");
+      });
+      document.getElementById("closeApiKeyModalBtn")?.addEventListener("click", closeApiKeyModal);
+      document.getElementById("cancelApiKeyBtn")?.addEventListener("click", closeApiKeyModal);
+      document.getElementById("saveApiKeyBtn")?.addEventListener("click", () => {
+        const val = (apiKeyInput?.value || "").trim();
+        if (!val) {
+          showToast("Masukkan Gemini API Key terlebih dahulu.", "error");
+          return;
+        }
+        try {
+          localStorage.setItem(API_KEY_STORAGE, val);
+        } catch (_) {}
+        updateApiKeyStatusBadge();
+        closeApiKeyModal();
+        showToast("Gemini API Key berhasil disimpan!", "success");
+      });
+      document.getElementById("clearApiKeyBtn")?.addEventListener("click", () => {
+        try {
+          localStorage.removeItem(API_KEY_STORAGE);
+        } catch (_) {}
+        if (apiKeyInput) apiKeyInput.value = "";
+        updateApiKeyStatusBadge();
+        closeApiKeyModal();
+        showToast("Gemini API Key dihapus.");
+      });
+
       // Mode Atur Sudut Panel Manual
       document.getElementById("toggleCornerEditBtn")?.addEventListener("click", () => {
         appState.cornerEditMode = !appState.cornerEditMode;
@@ -4166,6 +4203,7 @@ Kembalikan HANYA array JSON berisi 6 objek dengan format:
       renderComicGrid();
       syncInspectorUI();
       applyCanvasZoom("fit");
+      updateApiKeyStatusBadge();
       initEventListeners();
       recordHistory();
     });
