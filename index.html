@@ -251,6 +251,16 @@
         <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
         <span id="apiKeyStatusBadge" class="hidden sm:inline">API Key Gemini</span>
       </button>
+
+      <button
+        id="copyImageApiBtn"
+        type="button"
+        class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition flex items-center gap-1.5"
+        title="Salin contoh kode / endpoint Gemini Image Generation API ke clipboard"
+      >
+        <i data-lucide="copy" class="w-3.5 h-3.5 text-indigo-600"></i>
+        <span class="hidden sm:inline">Salin Gemini Image API</span>
+      </button>
     </div>
 
     <!-- Kanan: Undo, Redo, Reset, Export Multi-Format & Toggle Sidebar Kanan -->
@@ -1222,30 +1232,30 @@
       "gemini-2.0-flash-exp-image-generation"
     ];
 
-    const LAYOUTS = [
-      {
-        id: "1-full",
-        name: "1 Penuh",
-        rects: [{ x: 0.01, y: 0.01, w: 0.98, h: 0.98 }]
-      },
-      {
-        id: "2-rows",
-        name: "2 Baris",
-        rects: [
-          { x: 0.01, y: 0.01, w: 0.98, h: 0.48 },
-          { x: 0.01, y: 0.51, w: 0.98, h: 0.48 }
-        ]
-      },
-      {
-        id: "2-cols",
-        name: "2 Kolom",
-        rects: [
-          { x: 0.01, y: 0.01, w: 0.48, h: 0.98 },
-          { x: 0.51, y: 0.01, w: 0.48, h: 0.98 }
-        ]
-      },
-      {
-        id: "3-classic",
+    const GEMINI_IMAGE_API_SNIPPET = `// Gemini Image Generation API (Endpoint & Payload Resmi)
+const API_KEY = "ISI_GEMINI_API_KEY_ANDA";
+const MODEL = "gemini-2.5-flash-image"; // atau "gemini-3.1-flash-image-preview"
+const ENDPOINT = \`https://generativelanguage.googleapis.com/v1beta/models/\${MODEL}:generateContent?key=\${API_KEY}\`;
+
+const payload = {
+  contents: [{
+    role: "user",
+    parts: [
+      { text: "Ilustrasi komik manga hitam putih ekspresif" }
+      // Untuk image-to-image dengan foto referensi, tambahkan:
+      // ,{ inlineData: { mimeType: "image/jpeg", data: "<BASE64_IMAGE>" } }
+    ]
+  }],
+  generationConfig: {
+    responseModalities: ["IMAGE", "TEXT"]
+  }
+};
+
+fetch(ENDPOINT, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(payload)
+}).then(res => res.json()).then(console.log);`;
         name: "3 Klasik",
         rects: [
           { x: 0.01, y: 0.01, w: 0.98, h: 0.48 },
@@ -3869,6 +3879,35 @@ Kembalikan HANYA array JSON berisi 6 objek dengan format:
         updateApiKeyStatusBadge();
         closeApiKeyModal();
         showToast("Gemini API Key dihapus.");
+      });
+
+      // Salin Gemini Image Generation API ke Clipboard (menggunakan execCommand untuk kompatibilitas iframe)
+      document.getElementById("copyImageApiBtn")?.addEventListener("click", () => {
+        const currentKey = getEffectiveGeminiApiKey() || "ISI_GEMINI_API_KEY_ANDA";
+        const snippetToCopy = GEMINI_IMAGE_API_SNIPPET.replace("ISI_GEMINI_API_KEY_ANDA", currentKey);
+
+        const tempArea = document.createElement("textarea");
+        tempArea.value = snippetToCopy;
+        tempArea.setAttribute("readonly", "");
+        tempArea.style.position = "fixed";
+        tempArea.style.opacity = "0";
+        document.body.appendChild(tempArea);
+        tempArea.select();
+        tempArea.setSelectionRange(0, tempArea.value.length);
+
+        let copied = false;
+        try {
+          copied = document.execCommand("copy");
+        } catch (_) {
+          copied = false;
+        }
+        document.body.removeChild(tempArea);
+
+        if (copied) {
+          showToast("Kode & endpoint Gemini Image Generation API berhasil disalin!", "success");
+        } else {
+          showToast("Gagal menyalin otomatis. Silakan periksa izin clipboard browser.", "error");
+        }
       });
 
       // Mode Atur Sudut Panel Manual
